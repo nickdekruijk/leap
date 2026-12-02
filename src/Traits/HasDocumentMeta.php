@@ -35,7 +35,7 @@ trait HasDocumentMeta
         // $this->title resolves to the active locale on a translatable model.
         $title = (string) ($this->title ?? '');
 
-        return trim(($title !== '' ? $title.' — ' : '').config('app.name'));
+        return trim(($title !== '' ? $title.' - ' : '').config('app.name'));
     }
 
     /**

@@ -21,7 +21,7 @@ class DocumentMetaTest extends TestCase
         $article = new Article;
         $article->title = 'About us';
 
-        $this->assertSame('About us — Acme', $article->documentTitle());
+        $this->assertSame('About us - Acme', $article->documentTitle());
     }
 
     public function test_document_title_uses_a_custom_html_title_verbatim(): void
@@ -51,7 +51,7 @@ class DocumentMetaTest extends TestCase
         $article->setTranslations('html_title', ['en' => 'EN only title']); // nl empty
 
         // The empty nl html_title must fall through to the page title, not the en one.
-        $this->assertSame('Home — Acme', $article->documentTitle());
+        $this->assertSame('Home - Acme', $article->documentTitle());
     }
 
     public function test_og_image_url_is_null_without_media_or_sections(): void
