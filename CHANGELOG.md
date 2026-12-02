@@ -13,6 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   gave `About us — Acme`; it now gives `About us - Acme`, the separator most sites use and
   the one Google shows when it rewrites a title. A custom `html_title` is still used as is.
 
+  A site made with leap-template before 2.7.5 has a `tests/Feature/SeoTest.php` that expects
+  the em dash; change `'Over ons — Acme'` and `'Home — Acme'` there to a hyphen.
+
 ## [1.24.0] - 2026-11-27
 
 ### Added
