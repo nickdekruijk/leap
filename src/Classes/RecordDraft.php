@@ -114,7 +114,22 @@ final class RecordDraft
                 // and "0", so an integer column holding zero was nulled on every save —
                 // and a NOT NULL one refused the write outright.
                 $value = $data[$attribute->name];
-                $model->{$attribute->name} = $value === '' || $value === [] || $value === null
+                $empty = $value === '' || $value === [] || $value === null;
+
+                // Empty to empty is not a change, so leave the column as it is. Writing
+                // null anyway would rewrite '' to NULL, and on a translatable column
+                // spatie stores that null as {"en":null}: a record that was seeded or
+                // imported reported its empty fields as updated on a save that changed
+                // nothing. Only for a stored record and a column it has: a new record
+                // still writes null rather than fall back to a database default, and a
+                // name without a column (a mutator) is still set.
+                if ($empty && $attribute->type != 'checkbox' && $model->exists
+                    && array_key_exists($attribute->name, $model->getAttributes())
+                    && in_array($model->getAttribute($attribute->name), [null, '', []], true)) {
+                    continue;
+                }
+
+                $model->{$attribute->name} = $empty
                     ? ($attribute->type == 'checkbox' ? false : null)
                     : $value;
             }

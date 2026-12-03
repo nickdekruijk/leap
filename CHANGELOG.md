@@ -5,6 +5,18 @@ All notable changes to `nickdekruijk/leap` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.24.2] - 2026-12-03
+
+### Fixed
+
+- **Saving without changes no longer reports empty fields as updated.** The editor wrote
+  every empty field as `null`, also when the column was already empty. On a translatable
+  column that still held `NULL`, spatie/laravel-translatable stores that as `{"en":null}`,
+  so a record that was seeded or imported said "HTML title updated" on a save that changed
+  nothing, wrote the row and moved `updated_at`. An empty field that was already empty
+  (`NULL` or `''`) is now left as it is. Emptying a filled field still clears it, and a
+  new record still writes its empty fields as `null`.
+
 ## [1.24.1] - 2026-12-02
 
 ### Changed
