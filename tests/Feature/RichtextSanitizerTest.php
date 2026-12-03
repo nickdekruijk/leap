@@ -4,6 +4,7 @@ namespace NickDeKruijk\Leap\Tests\Feature;
 
 use Dom\HTMLDocument;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -649,8 +650,10 @@ class RichtextSanitizerTest extends TestCase
         $user->roles()->attach(Role::find(1));
         Gate::before(fn () => true);
 
+        // The rows come from a file: the browser cannot set them itself.
+        $csv = "\"<p>een</p><script>alert(1)</script>\"\n\"<p onclick=\"\"x()\"\">twee</p><body onload=\"\"alert(1)\"\">\"\n";
         $import = fn () => Livewire::actingAs($user)->test(RichtextImportResource::class)
-            ->set('importData', [['<p>een</p><script>alert(1)</script>'], ['<p onclick="x()">twee</p><body onload="alert(1)">']])
+            ->set('importCSV', UploadedFile::fake()->createWithContent('import.csv', $csv))
             ->set('importColumns', [0 => 'title'])
             ->set('importRows', [true, true])
             ->call('import');

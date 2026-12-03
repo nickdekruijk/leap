@@ -103,7 +103,7 @@
                         </div>
                     </th>
                 </tr>
-                @foreach ($uploads as $id => $upload)
+                @foreach ($this->uploadRows() as $id => $upload)
                     @if ($upload['depth'] == $depth && $upload['currentDirectory'] == $this->currentDirectory($depth))
                         <tr wire:click="uploadClear({{ Js::from($id) }})" class="leap-index-row leap-filemanager-uploading @if ($upload['progress'] >= 100) leap-filemanager-uploading-done @endif @if ($upload['error']) leap-filemanager-uploading-error @endif">
                             <td>
@@ -385,7 +385,9 @@
                         @endforeach
                     </div>
                 </div>
-                @php($ai = $this->selectedFileAi())
+                @php
+                    $ai = $this->selectedFileAi();
+                @endphp
                 <div class="leap-filemanager-stats" x-data="{ aiInfo: false }">
                     <h3>
                         @if (count($selectedFiles) > 1)

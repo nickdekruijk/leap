@@ -27,6 +27,7 @@ return [
     'importRows' => 'Importeer geselecteerde rijen',
     'imported' => ':count rijen geïmporteerd',
     'moved' => ':title verplaatst',
+    'move_into_itself' => 'Een item kan niet onder zichzelf of een eigen subitem staan',
     'no_changes' => 'Geen wijzigingen om op te slaan',
     'preview' => 'Bekijken',
     'preview_no_text' => 'Afbeelding of ingesloten inhoud, klik om te bewerken',

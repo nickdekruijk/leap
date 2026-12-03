@@ -16,6 +16,7 @@ use Laravel\Fortify\Features;
 use Laravel\Fortify\Fortify;
 use Laravel\Passkeys\Events\PasskeyVerified;
 use Laravel\Passkeys\Passkeys;
+use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
 use NickDeKruijk\Leap\Classes\ImageResizer;
 use NickDeKruijk\Leap\Classes\ImageUrl;
@@ -38,6 +39,7 @@ use NickDeKruijk\Leap\Middleware\RequireTwoFactorEnrollment;
 use NickDeKruijk\Leap\Middleware\RestrictIp;
 use NickDeKruijk\Leap\Middleware\SetLeapLocale;
 use NickDeKruijk\Leap\Models\Media;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 class ServiceProvider extends \Illuminate\Support\ServiceProvider
@@ -102,6 +104,8 @@ class ServiceProvider extends \Illuminate\Support\ServiceProvider
         $this->registerRedirects();
 
         $this->registerNotFoundLog();
+
+        $this->registerLockedPropertyResponse();
 
         // Public, unauthenticated, and outside the panel prefix: this is the
         // fallback that generates a resized copy the web server just failed to
@@ -287,6 +291,29 @@ class ServiceProvider extends \Illuminate\Support\ServiceProvider
 
                 return null;
             });
+        });
+    }
+
+    /**
+     * Answer a locked Livewire property that the browser sets anyway with a 403.
+     *
+     * Livewire refuses the update by throwing CannotUpdateLockedPropertyException, a plain
+     * exception, so it reached the error tracker as a 500 every time someone edited the
+     * request by hand. The panel locks what only the server may change (the selected
+     * files, the rows of an import), and a request that changes it anyway is refused,
+     * not broken. A 403 is an HttpException, which Laravel does not report.
+     *
+     * map() works for every Livewire component of the site, not only for the panel's: the
+     * exception does not say whose property it was, and the answer is the same for any.
+     */
+    protected function registerLockedPropertyResponse(): void
+    {
+        $this->callAfterResolving(ExceptionHandler::class, function (ExceptionHandler $handler): void {
+            if (! method_exists($handler, 'map')) {
+                return;
+            }
+
+            $handler->map(CannotUpdateLockedPropertyException::class, fn (CannotUpdateLockedPropertyException $e) => new AccessDeniedHttpException($e->getMessage(), $e));
         });
     }
 

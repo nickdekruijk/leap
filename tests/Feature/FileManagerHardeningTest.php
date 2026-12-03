@@ -2,13 +2,18 @@
 
 namespace NickDeKruijk\Leap\Tests\Feature;
 
+use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
+use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
 use NickDeKruijk\Leap\Leap;
 use NickDeKruijk\Leap\Livewire\FileManager;
+use NickDeKruijk\Leap\Models\Role;
 use NickDeKruijk\Leap\Tests\Fixtures\User;
 use NickDeKruijk\Leap\Tests\TestCase;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 class FileManagerHardeningTest extends TestCase
 {
@@ -130,5 +135,162 @@ class FileManagerHardeningTest extends TestCase
         $fm->uploadFailed('u1');
 
         $this->assertSame(['u1'], array_keys($fm->uploads));
+    }
+
+    /**
+     * The selection and the open folders are locked: every path the filemanager reads
+     * or writes is built from them, and only the server changes them.
+     */
+    public function test_the_selection_and_open_folders_cannot_be_set_from_the_browser(): void
+    {
+        foreach (['selectedFiles' => ['../../etc/passwd'], 'openFolders' => [1 => '..']] as $property => $value) {
+            try {
+                Livewire::test(FileManager::class)->set($property, $value);
+                $this->fail($property.' could be set from the browser.');
+            } catch (CannotUpdateLockedPropertyException) {
+                $this->addToAssertionCount(1);
+            }
+        }
+    }
+
+    /**
+     * And the browser gets a 403 for trying, not an error page that lands in the error
+     * tracker as a 500.
+     */
+    public function test_setting_a_locked_property_is_answered_with_a_403_that_is_not_reported(): void
+    {
+        $handler = app(ExceptionHandler::class);
+        $e = new CannotUpdateLockedPropertyException('selectedFiles');
+
+        $this->assertSame(403, $handler->render(request(), $e)->getStatusCode());
+
+        // report() maps the exception before it asks whether to report it
+        $mapped = (fn ($e) => $this->mapException($e))->call($handler, $e);
+        $this->assertInstanceOf(AccessDeniedHttpException::class, $mapped);
+        $this->assertFalse($handler->shouldReport($mapped));
+    }
+
+    public function test_selecting_a_file_the_listing_does_not_show_selects_nothing(): void
+    {
+        Storage::disk('public')->put('photo.jpg', 'x');
+        Storage::disk('public')->put('.hidden.jpg', 'x');
+
+        Livewire::test(FileManager::class)
+            ->call('selectFile', urlencode('../../etc/passwd'), 0)
+            ->call('selectFile', urlencode('.hidden.jpg'), 0)
+            ->call('selectFile', urlencode('missing.jpg'), 0)
+            ->call('selectFile', urlencode('photo.jpg'), 7)
+            ->assertSet('selectedFiles', [])
+            ->assertOk()
+            ->call('selectFile', urlencode('photo.jpg'), 0)
+            ->assertSet('selectedFiles', ['photo.jpg']);
+    }
+
+    public function test_opening_a_folder_the_listing_does_not_show_opens_nothing(): void
+    {
+        Storage::disk('public')->makeDirectory('sub');
+
+        Livewire::test(FileManager::class)
+            ->call('openDirectory', urlencode('..'), 1)
+            ->call('openDirectory', urlencode('missing'), 1)
+            ->call('openDirectory', urlencode('sub'), 5)
+            ->assertSet('openFolders', [])
+            ->assertOk()
+            ->call('openDirectory', urlencode('sub'), 1)
+            ->assertSet('openFolders', [1 => 'sub']);
+    }
+
+    /**
+     * A selected file that someone deletes in another tab used to break the stats below
+     * the preview: its size was read without asking whether it was still there.
+     */
+    public function test_a_selected_file_that_was_deleted_elsewhere_still_renders(): void
+    {
+        Storage::disk('public')->put('photo.jpg', 'x');
+
+        $fm = Livewire::test(FileManager::class)->call('selectFile', urlencode('photo.jpg'), 0);
+        Storage::disk('public')->delete('photo.jpg');
+
+        $fm->call('$refresh')->assertOk();
+    }
+
+    /**
+     * Each progress event sets uploads.{id}.progress on its own, so one that arrives
+     * after a failed upload was cleared brings the row back with nothing else in it.
+     */
+    public function test_an_upload_row_without_its_name_is_left_out(): void
+    {
+        $fm = Livewire::test(FileManager::class)
+            ->set('uploads', [5 => ['progress' => 40], 6 => 'x', 7 => ['name' => 'a.png', 'size' => 'groot', 'error' => true]])
+            ->assertOk();
+
+        $this->assertFalse($fm->instance()->uploading());
+        $this->assertSame([7], array_keys($fm->instance()->uploadRows()));
+    }
+
+    public function test_an_upload_whose_file_is_not_an_upload_is_ignored(): void
+    {
+        Livewire::test(FileManager::class)
+            ->call('uploadStart', 'u1', 'a.png', 10)
+            ->set('uploads.u1.file', 3)
+            ->call('uploadDone', 'u1')
+            ->assertOk();
+
+        $this->assertSame([], Storage::disk('public')->allFiles());
+    }
+
+    /**
+     * newFileName had no default: renaming before editFile() read a property that was
+     * never set, and after editFile(true) closed the input it was null.
+     */
+    public function test_renaming_with_no_name_shows_a_message(): void
+    {
+        Storage::disk('public')->put('photo.jpg', 'x');
+
+        Livewire::test(FileManager::class)
+            ->call('renameSelectedFile')
+            ->call('selectFile', urlencode('photo.jpg'), 0)
+            ->call('editFile', true)
+            ->call('renameSelectedFile')
+            ->set('newFileName', '   ')
+            ->call('renameSelectedFile')
+            ->assertOk();
+
+        Storage::disk('public')->assertExists('photo.jpg');
+    }
+
+    /**
+     * With nothing selected the file to rename used to be the open folder itself.
+     */
+    public function test_renaming_with_nothing_selected_leaves_the_folder_alone(): void
+    {
+        Storage::disk('public')->put('sub/photo.jpg', 'x');
+
+        Livewire::test(FileManager::class)
+            ->call('openDirectory', urlencode('sub'), 1)
+            ->set('newFileName', 'x.png')
+            ->call('renameSelectedFile')
+            ->assertOk();
+
+        Storage::disk('public')->assertExists('sub/photo.jpg');
+        Storage::disk('public')->assertMissing('sub/x.png');
+    }
+
+    public function test_alt_texts_are_not_generated_for_a_path_outside_the_listing(): void
+    {
+        $this->assertSame([], Livewire::test(FileManager::class)->instance()->generateAltTexts('../../etc/passwd'));
+    }
+
+    public function test_a_download_path_with_a_dot_segment_is_a_404(): void
+    {
+        Storage::disk('public')->put('.env', 'SECRET=1');
+        $user = User::first();
+        $user->roles()->attach(Role::find(1));
+        Gate::before(fn () => true);
+
+        $url = FileManager::downloadRoute('filemanager', 'placeholder');
+
+        $this->actingAs($user)->get(str_replace('placeholder', '%2e%2e/%2e%2e/etc/passwd', $url))->assertNotFound();
+        $this->actingAs($user)->get(str_replace('placeholder', '.env', $url))->assertNotFound();
     }
 }

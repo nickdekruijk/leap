@@ -65,6 +65,11 @@ The template's `page.blade.php` loops active sections and includes the partial:
 @endforeach
 ```
 
+`_view` is written by the editor when it saves, from the block's definition, never from
+what the browser sends back. A block with `withoutView()`, or one whose type was removed
+from `app/Leap`, keeps the `_view` it had. A block that has a field of its own named
+`_view` (a choice of layouts, say) is left alone.
+
 Each partial reads the block's fields (`$section->head`, `$section->body`, …) and uses
 `_first`/`_last` to wrap grouped blocks.
 

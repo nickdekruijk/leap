@@ -431,18 +431,30 @@ class Resource extends Module
     public ?TemporaryUploadedFile $importCSV = null;
 
     /**
-     * Data extracted from the CSV file for importing
+     * Data extracted from the CSV file for importing. Only the server reads the file, so
+     * the browser has no business setting this, nor the options and counts below.
      */
+    #[Locked]
     public array $importData = [];
 
+    /**
+     * Which rows to import, ticked in the browser
+     */
     public array $importRows = [];
 
+    /**
+     * The attribute each column of the file goes into, chosen in the browser from
+     * $importColumnOptions; importData() ignores anything else
+     */
     public array $importColumns = [];
 
+    #[Locked]
     public array $importColumnOptions = [];
 
+    #[Locked]
     public array $importErrors = [];
 
+    #[Locked]
     public int $importColumnCount = 0;
 
     /**
@@ -452,6 +464,8 @@ class Resource extends Module
      */
     public function updatedImportCSV()
     {
+        abort_unless($this->canImport(), 403);
+
         // Open the import view
         $this->importing = true;
 
@@ -464,6 +478,8 @@ class Resource extends Module
 
     public function handleImportCSV()
     {
+        abort_unless($this->canImport(), 403);
+
         // Prepare import columns
         $this->importColumns = [];
         $this->importColumnOptions = [];
@@ -513,7 +529,7 @@ class Resource extends Module
         }
 
         // Determine if the first line is a header row by checking if any of the values match the allowed columns
-        foreach ($this->importData[0] as $key => $value) {
+        foreach ($this->importData[0] ?? [] as $key => $value) {
             if (isset($labels[Str::slug($value)])) {
                 $this->importColumns[$key] = $labels[Str::slug($value)];
             }
@@ -526,17 +542,43 @@ class Resource extends Module
         }
     }
 
-    // Return the import data selected rows mapped to the selected columns
+    /**
+     * Keep the column choices to what the dropdown offers. The browser sets them, and the
+     * import view reads them as array keys.
+     */
+    public function updatedImportColumns(): void
+    {
+        $this->importColumns = array_map(
+            fn ($attribute) => is_string($attribute) && in_array($attribute, $this->importColumnOptions, true) ? $attribute : '',
+            $this->importColumns,
+        );
+    }
+
+    /**
+     * Keep the ticked rows to true or false, for the same reason.
+     */
+    public function updatedImportRows(): void
+    {
+        $this->importRows = array_map(fn ($ticked) => (bool) $ticked, $this->importRows);
+    }
+
+    /**
+     * Return the import data selected rows mapped to the selected columns
+     *
+     * $importRows and $importColumns are set in the browser, so a column only counts when
+     * it is one of the $importColumnOptions the dropdown offers: anything else would be
+     * written to the model as it is, past the validation that only knows those columns.
+     */
     public function importData(): array
     {
         $data = [];
         foreach ($this->importData as $index => $row) {
-            if (! $this->importRows[$index]) {
+            if (! ($this->importRows[$index] ?? false)) {
                 continue;
             }
             $line = [];
             foreach ($this->importColumns as $key => $attribute) {
-                if ($attribute) {
+                if (is_string($attribute) && in_array($attribute, $this->importColumnOptions, true)) {
                     $line[$attribute] = $row[$key] ?? null;
                 }
             }
@@ -566,6 +608,10 @@ class Resource extends Module
 
     public function import(bool $save = true)
     {
+        // The import button only shows to those allowed to use it, the method has to
+        // check for itself: it is called from the browser.
+        abort_unless($this->canImport(), 403);
+
         // Reset import errors
         $this->importErrors = [];
 
@@ -673,10 +719,17 @@ class Resource extends Module
     }
 
     /**
-     * Undocumented function
+     * Move a row to a new position, and in a treeview under a new parent, after it was
+     * dragged in the index.
+     *
+     * Called from the browser, so it checks for itself what the drag handle only shows to
+     * those allowed to use it: the update permission, and a parent that is not the row
+     * itself or one of its own children, which would cut that branch off from the root.
      */
     public function sortableDone(int $parent_id, int $item_id, int $position): void
     {
+        Leap::validatePermission('update');
+
         // Check if item is valid
         $item = $this->getModel()->find($item_id);
         if (! $item) {
@@ -694,6 +747,12 @@ class Resource extends Module
                 $parent = $this->getModel()->find($parent_id);
                 if (! $parent) {
                     $this->dispatch('toast-error', 'Parent item not found')->to(Toasts::class);
+
+                    return;
+                }
+
+                if ($this->isWithinBranch($parent, $item)) {
+                    $this->dispatch('toast-error', __('leap::resource.move_into_itself'))->to(Toasts::class);
 
                     return;
                 }
@@ -722,6 +781,31 @@ class Resource extends Module
         $this->dispatch('toast', __('leap::resource.moved', ['title' => $item->{$this->allAttributes()->first()->name}]))->to(Toasts::class);
 
         $this->dispatch('recalculate-columns');
+    }
+
+    /**
+     * Whether $row is $branch itself or lies somewhere below it in the treeview.
+     *
+     * Walks up from $row to the root. The walk stops at a row it has already seen, so a
+     * tree that is already broken somewhere above cannot keep it going.
+     */
+    protected function isWithinBranch(Model $row, Model $branch): bool
+    {
+        $column = $this->treeview()->name;
+        $seen = [];
+
+        while ($row) {
+            if ($row->getKey() == $branch->getKey()) {
+                return true;
+            }
+            if (isset($seen[$row->getKey()]) || $row->{$column} === null) {
+                return false;
+            }
+            $seen[$row->getKey()] = true;
+            $row = $this->getModel()->find($row->{$column});
+        }
+
+        return false;
     }
 
     /**
@@ -780,7 +864,14 @@ class Resource extends Module
         $this->orderByDefault ??= $this->orderBy;
         $this->orderDescDefault ??= $this->orderDesc;
 
-        if ($this->getAttribute($attribute)->isAccessor) {
+        // Only a column the index shows, the ones it offers a header for. The name comes
+        // from the browser.
+        $indexAttribute = $this->allAttributes(true)->firstWhere('name', $attribute);
+        if (! $indexAttribute) {
+            return;
+        }
+
+        if ($indexAttribute->isAccessor) {
             // If attribute is an accessor restore default orderBy
             $this->orderBy = $this->orderByDefault;
             $this->orderDesc = $this->orderDescDefault;
@@ -877,7 +968,11 @@ class Resource extends Module
      */
     public function rows(?int $parent_id = null, bool $index = false, bool $filtered = true, bool $wholeTree = false): Collection
     {
-        $data = $this->getModel();
+        // A query from the start. With no treeview, relations, filter, ordering or search
+        // nothing below turned the model into one, and the get() further down landed on
+        // the model itself: a model with a static get() of its own, like the Setting of
+        // nickdekruijk/settings, then received the list of columns as its key.
+        $data = $this->getModel()->newQuery();
 
         if ($this->treeview() && ! $wholeTree) {
             $data = $data->where($this->treeview()->name, $parent_id);
@@ -1109,8 +1204,19 @@ class Resource extends Module
         $this->dispatch('recalculate-columns');
     }
 
+    /**
+     * Filter the index on a column. Only a column the index shows as filterable, with a
+     * single value: both come from the browser.
+     */
     public function filterBy($attribute, $value)
     {
+        if (! is_string($attribute) || ! $this->allAttributes(true)->where('filterable')->contains('name', $attribute)) {
+            return;
+        }
+        if ($value !== null && ! is_scalar($value)) {
+            return;
+        }
+
         $this->filters[$attribute] = $value;
     }
 

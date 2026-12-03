@@ -29,7 +29,7 @@
     {{-- data-leap-richtext: whether TinyMCE starts right away, for a modal that waits
          until it has (see leap-richtext-ready below) before it shows itself. --}}
     <div
-        wire:key="{{ $attribute->dataName . $this->randomSortSeed }}"
+        wire:key="{{ $attribute->dataName . ($this->randomSortSeed ?? '') }}"
         wire:ignore
         data-leap-richtext="{{ $lazy ? 'lazy' : 'eager' }}"
         x-on:leap-richtext-sync.window="sync()"

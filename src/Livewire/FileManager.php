@@ -6,6 +6,7 @@ use Carbon\Carbon;
 use DanHarrin\LivewireRateLimiting\WithRateLimiting;
 use enshrined\svgSanitize\Sanitizer;
 use Illuminate\Contracts\Filesystem\Filesystem;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
@@ -51,13 +52,21 @@ class FileManager extends Module
 
     public $slug = 'filemanager';
 
+    /**
+     * The open folders and the selected files. Only the server changes them, through
+     * openDirectory() and selectFile(), which check what the browser asks for against
+     * the listing. Locked, because every path the filemanager reads or writes is built
+     * from them.
+     */
+    #[Locked]
     public array $openFolders = [];
 
+    #[Locked]
     public array $selectedFiles = [];
 
     public bool $editingFile = false;
 
-    public ?string $newFileName;
+    public ?string $newFileName = null;
 
     public string $viewMode = 'list';
 
@@ -77,13 +86,46 @@ class FileManager extends Module
     #[Computed]
     public function uploading()
     {
-        foreach ($this->uploads as $upload) {
+        foreach ($this->uploadRows() as $upload) {
             if ($upload['progress'] < 100 && ! $upload['error']) {
                 return true;
             }
         }
 
         return false;
+    }
+
+    /**
+     * The uploads uploadStart() began, complete, for the view and uploading() to read.
+     *
+     * $uploads is public and the browser writes to it: each progress event sets
+     * uploads.{id}.progress on its own. One that arrives after uploadClear() took a failed
+     * upload away brings the row back with nothing but its progress, and an upload can
+     * just as well arrive without any of it. Rows without a name are left out, the rest
+     * get a value for every key.
+     *
+     * @return array<int|string, array{name: string, size: int, progress: int|float, depth: int, currentDirectory: string, error: bool}>
+     */
+    public function uploadRows(): array
+    {
+        $rows = [];
+
+        foreach ($this->uploads as $id => $upload) {
+            if (! is_array($upload) || ! is_string($upload['name'] ?? null)) {
+                continue;
+            }
+
+            $rows[$id] = [
+                'name' => $upload['name'],
+                'size' => is_numeric($upload['size'] ?? null) ? (int) $upload['size'] : 0,
+                'progress' => is_numeric($upload['progress'] ?? null) ? $upload['progress'] + 0 : 0,
+                'depth' => is_int($upload['depth'] ?? null) ? $upload['depth'] : -1,
+                'currentDirectory' => is_string($upload['currentDirectory'] ?? null) ? $upload['currentDirectory'] : '',
+                'error' => (bool) ($upload['error'] ?? false),
+            ];
+        }
+
+        return $rows;
     }
 
     public function uploadStart($id, $name, $size)
@@ -140,6 +182,11 @@ class FileManager extends Module
 
                 return;
             }
+        }
+
+        // Anything else in its place came from the browser as well.
+        if (! $uploaded instanceof UploadedFile) {
+            return;
         }
 
         // $this->uploads is a public (client-controllable) Livewire property, so the
@@ -457,6 +504,13 @@ class FileManager extends Module
     public function openDirectory(string $encodedName, int $depth)
     {
         $name = urldecode($encodedName);
+
+        // Only a folder the listing shows, in a column that is open. Called from the
+        // browser, and the name ends up in every path built from $openFolders.
+        if ($depth < 1 || $depth > count($this->openFolders) + 1 || ! array_key_exists($name, $this->columns[$depth - 1]['folders'] ?? [])) {
+            return;
+        }
+
         $this->selectedFiles = [];
 
         if (isset($this->openFolders[$depth]) && $this->openFolders[$depth] == $name) {
@@ -623,7 +677,13 @@ class FileManager extends Module
         }
 
         // Url decode the name as it's encoded by the blade template
-        $fileName = urldecode($encodedFileName);
+        $fileName = is_string($encodedFileName) ? urldecode($encodedFileName) : '';
+
+        // Only a file the listing shows: the name comes from the browser, and every path
+        // the filemanager reads or writes for the selection is built from it.
+        if ($fileName !== '' && (! is_int($depth) || $depth < 0 || $depth > count($this->openFolders) || ! array_key_exists($fileName, $this->columns[$depth]['files'] ?? []))) {
+            return;
+        }
 
         // Close folders if new selected file is in different folder
         if ($fileName && ($depth !== count($this->openFolders) || ! $this->selectedFiles)) {
@@ -737,12 +797,28 @@ class FileManager extends Module
      */
     protected function validatePath(?string $name = null): bool
     {
+        if (! $this->isSafePath($name, $segment)) {
+            $this->dispatch('toast-error', __('leap::filemanager.rename_invalid_path', ['attribute' => $segment]))->to(Toasts::class);
+
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * validatePath() without the toast, for the places that refuse quietly.
+     *
+     * @param  string|null  $name  file or folder name relative to the open folders
+     * @param  string|null  $failed  set to the segment that failed, if one did
+     */
+    protected function isSafePath(?string $name = null, ?string &$failed = null): bool
+    {
         $segments = $name === null ? $this->openFolders : [...$this->openFolders, $name];
 
         foreach ($segments as $segment) {
-            $segment = (string) $segment;
-            if ($segment === '' || str_starts_with($segment, '/') || str_starts_with($segment, '.') || str_contains($segment, '/.')) {
-                $this->dispatch('toast-error', __('leap::filemanager.rename_invalid_path', ['attribute' => $segment]))->to(Toasts::class);
+            if (! is_string($segment) || $segment === '' || str_starts_with($segment, '/') || str_starts_with($segment, '.') || str_contains($segment, '/.')) {
+                $failed = is_scalar($segment) ? (string) $segment : '';
 
                 return false;
             }
@@ -807,6 +883,10 @@ class FileManager extends Module
         // Since this is used as a direct route the Module boot method should be called, to set module context and check read permissions
         parent::boot();
 
+        // A path with a dot-segment or a hidden name is not one the listing offers. 404,
+        // like a file that is not there: the disk refused one that leaves it by throwing.
+        abort_if(preg_match('#(^|/)\.#', $file) === 1, 404);
+
         // Check if the file exists
         abort_if(! $this->getStorage()->exists($file), 404);
 
@@ -828,6 +908,16 @@ class FileManager extends Module
     public function renameSelectedFile()
     {
         Leap::validatePermission('update');
+
+        // The rename input, bound to the browser: null until editFile() ran, and null
+        // again after it closed.
+        $this->newFileName = trim((string) $this->newFileName);
+        $file = reset($this->selectedFiles);
+        if ($this->newFileName === '' || count($this->selectedFiles) !== 1 || ! is_string($file) || ! $this->validatePath($file) || ! $this->getStorage()->fileExists($this->full($file))) {
+            $this->dispatch('toast-error', __('leap::filemanager.rename_invalid_path', ['attribute' => $this->newFileName]))->to(Toasts::class);
+
+            return;
+        }
 
         // Don't allow multiple slashes, starting with a slash, containing /. or starting with a dot except for ../ if inside folder
         if (
@@ -936,6 +1026,10 @@ class FileManager extends Module
         // Calculate total size of all selected files and get the first and last modified date
         foreach ($this->selectedFiles as $file) {
             $full = $this->full($file);
+            // Deleted in another tab, or by someone else, while it was selected here
+            if (! $this->getStorage()->fileExists($full)) {
+                continue;
+            }
             $size += $this->getStorage()->size($full);
             $time = $this->getStorage()->lastModified($full);
             if (count($this->selectedFiles) == 1 && $this->isBitmap($full)) {
@@ -955,7 +1049,9 @@ class FileManager extends Module
         }
 
         // Format the dates for display
-        if (count($this->selectedFiles) == 1) {
+        if ($timeMin === null) {
+            $dates = null;
+        } elseif (count($this->selectedFiles) == 1) {
             $dates = Carbon::createFromTimestamp($timeMin)->isoFormat(__('leap::filemanager.datetime_format_long'));
         } else {
             $timeMin = Carbon::createFromTimestamp($timeMin)->isoFormat(__('leap::filemanager.date_format_short'));
@@ -1146,6 +1242,11 @@ class FileManager extends Module
 
         // Each call hits a paid third-party API — cap per user.
         if (! $this->aiRateLimit()) {
+            return [];
+        }
+
+        // The name comes from the browser, unlike the selection it normally holds
+        if (! $this->isSafePath($file)) {
             return [];
         }
 

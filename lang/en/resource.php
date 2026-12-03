@@ -27,6 +27,7 @@ return [
     'importRows' => 'Import selected rows',
     'imported' => ':count rows imported',
     'moved' => ':title moved',
+    'move_into_itself' => 'An item cannot be moved into itself or one of its own children',
     'no_changes' => 'No changes to save',
     'preview' => 'Preview',
     'preview_no_text' => 'Image or embedded content, click to edit',

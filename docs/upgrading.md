@@ -3,6 +3,31 @@
 Release by release, newest first. See [CHANGELOG.md](../CHANGELOG.md) for the full list;
 these are the practical notes.
 
+## 1.25, the panel checks what the browser sends
+
+Nothing to do after `composer update` for most sites. A pentest found places where the
+panel used a value from the browser without checking it. Some of the fixes change what a
+role or a host notices.
+
+- **Dragging rows in the index needs the update permission.** A role with only read
+  access could reorder a module and move its pages under another parent. It now gets a
+  403. A page can no longer be moved under itself or one of its own children.
+- **Importing needs the create and update permissions**, the ones that already decided
+  whether the import button shows. Only the columns `$allowImport` names are written.
+- **The parent of a treeview row is no longer saved from the editor form.** The form has
+  no field for it: a page moves by dragging it. A host that shows its own field for a
+  `tree()` attribute in the editor will find that it no longer saves; move the page in the
+  index instead. Save as copy still puts the copy next to the original.
+- **A select, radio, foreign, pivot or media field only saves a value it offers.** The
+  value a record already holds keeps saving, also when `values()` no longer lists it.
+- **A section's `_view` comes from its definition.** A section with `withoutView()`, or one
+  whose kind was removed from `app/Leap`, keeps the `_view` that was stored. A section that
+  has a field of its own named `_view` is left alone.
+- **A locked Livewire property that the browser sets anyway answers 403.** Livewire throws
+  `CannotUpdateLockedPropertyException`, which reached the error tracker as a 500. Leap maps
+  it to a 403, which Laravel does not report. This applies to every Livewire component of
+  the site, not only to the panel's.
+
 ## 1.24, a page with many sections opens as a list
 
 Nothing to do after `composer update`, but the editor looks different on a record with

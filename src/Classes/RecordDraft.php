@@ -71,6 +71,10 @@ final class RecordDraft
                 if ($model->{$attribute->name} === null) {
                     $model->{$attribute->name} = $model::max($attribute->name) + 1;
                 }
+            } elseif ($attribute->type == 'tree') {
+                // The parent of a treeview row has no field in the form: a row moves by
+                // dragging it in the index (Resource::sortableDone), which checks the
+                // move. Whatever $data holds for it came from the browser untouched.
             } elseif ($attribute->isAccessor) {
                 // Ignore accessors
             } elseif ($attribute->disabled) {
@@ -92,12 +96,27 @@ final class RecordDraft
                 }
                 if ($attribute->type == 'sections') {
                     // Extra treatment for each section
+                    $storedSections = $model->getOriginal($attribute->name);
                     foreach ($data[$attribute->name] ?? [] as $key => $section) {
-                        // Update section _view values
-                        $definition = collect($attribute->sections)->where('name', $section['_name'])->first();
-                        $view = $definition?->view;
-                        if ($view) {
-                            $data[$attribute->name][$key]['_view'] = $view;
+                        if (! is_array($section)) {
+                            continue;
+                        }
+
+                        // A site renders the view a section names in _view, and the
+                        // browser sends every section back whole. So _view comes from the
+                        // definition, and where that has none (withoutView(), or a section
+                        // whose kind was since removed from app/Leap) from what was stored,
+                        // unless the section has a field of its own called _view.
+                        $definition = collect($attribute->sections)->where('name', $section['_name'] ?? null)->first();
+                        if ($definition?->view) {
+                            $data[$attribute->name][$key]['_view'] = $definition->view;
+                        } elseif (! $definition || ! collect($definition->attributes)->contains('name', '_view')) {
+                            $storedView = is_array($storedSections) ? ($storedSections[$key]['_view'] ?? null) : null;
+                            if ($storedView === null) {
+                                unset($data[$attribute->name][$key]['_view']);
+                            } else {
+                                $data[$attribute->name][$key]['_view'] = $storedView;
+                            }
                         }
                         if ($definition && RichtextSanitizer::enabled()) {
                             foreach ($definition->attributes as $sectionAttribute) {

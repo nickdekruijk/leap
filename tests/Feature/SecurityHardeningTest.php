@@ -49,7 +49,7 @@ class SecurityHardeningTest extends TestCase
         $this->grant(FileManager::class);
 
         Livewire::test(FileManager::class)
-            ->set('selectedFiles', ['doc.pdf'])
+            ->call('selectFile', urlencode('doc.pdf'), 0)
             ->set('newFileName', 'shell.php')
             ->call('renameSelectedFile')
             ->assertDispatched('toast-error');
@@ -67,7 +67,7 @@ class SecurityHardeningTest extends TestCase
         $this->grant(FileManager::class);
 
         Livewire::test(FileManager::class)
-            ->set('selectedFiles', ['doc.pdf'])
+            ->call('selectFile', urlencode('doc.pdf'), 0)
             ->set('newFileName', 'renamed.pdf')
             ->call('renameSelectedFile')
             ->assertNotDispatched('toast-error');

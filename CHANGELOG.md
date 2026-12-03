@@ -5,6 +5,57 @@ All notable changes to `nickdekruijk/leap` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.25.0] - 2026-12-03
+
+### Security
+
+- **Reordering and moving rows needs the update permission.** `sortableDone()` only
+  checked read access, so a role that could only read a module could drag its rows
+  into another order or under another parent. It now needs update, and refuses a move
+  that puts a page under itself or one of its own children, which made the page
+  unreachable.
+- **Importing needs the create and update permissions, and only writes the columns
+  `$allowImport` names.** The import button was hidden without them, but `import()`
+  itself checked nothing, and the column mapping came from the browser: any column of
+  the model could be written, without validation. The built-in Redirects module allows
+  import, so a role with read access could add redirects. The rows of an import can no
+  longer be set from the browser either; they come from the uploaded file.
+- **The editor checks that a choice is one of the choices.** A select, radio, foreign,
+  pivot or media field accepted any value the browser sent. Now a new value has to be
+  one the field offers; a value the record already holds keeps saving. A tree field
+  (the parent of a page) is no longer written from the form at all, since the form has
+  no field for it: a page moves by dragging it in the index, and save as copy puts the
+  copy next to the original. A section's `_view` is taken from its definition, or from
+  what was stored for a section without a view of its own.
+- **A Livewire property the panel locks answers 403 when the browser sets it anyway.**
+  Livewire throws `CannotUpdateLockedPropertyException`, which reached the error
+  tracker as a 500. It is now mapped to a 403, which is not reported. This applies to
+  every Livewire component of the site, not only to the panel.
+
+### Fixed
+
+- **The index of a model with a static `get()` no longer fails.** With no search, no
+  ordering and no relations the index called `get()` on the model instead of on a
+  query, and a model that defines its own static `get($key)`, like
+  nickdekruijk/settings, received the list of columns as its key: "Array to string
+  conversion" after clicking a column header a third time.
+- **The filemanager no longer shows an error page on a path or name it did not offer.**
+  The selected files and open folders can no longer be set from the browser; a file or
+  folder that is not in the listing is ignored, a download path with a dot segment is a
+  404, and renaming checks the file it renames, not only the new name. With nothing
+  selected, renaming used to rename the open folder.
+- **A selected file that is deleted elsewhere no longer breaks the filemanager.** Its
+  size and date were read without checking it still existed.
+- **Clicking a failed upload while it is still sending no longer breaks the
+  filemanager.** A late progress update brought the row back without its name.
+- **Renaming with an empty name shows a message instead of an error page.**
+- **Sorting or filtering on a column the index does not show is ignored.** Both took
+  any name the browser sent, and a name the module does not have was an error page.
+- **The media and file buttons of the editor ignore a field the form does not have**,
+  and a file path the file browser did not list.
+- **The import screen opens for a module that imports into a rich text or code field.**
+  Those fields read a property only the editor has.
+
 ## [1.24.3] - 2026-12-03
 
 ### Fixed

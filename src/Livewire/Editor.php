@@ -9,6 +9,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Component;
@@ -1104,6 +1105,72 @@ class Editor extends Component
     }
 
     /**
+     * Rules that keep a choice to the choices the field offers, checked when saving.
+     *
+     * A select, radio, foreign, pivot or media field gets its value from the browser, and
+     * $data is a public property: without these the server stored whatever came back,
+     * "test" in a select of views or a title in an integer parent column. The value the
+     * record already holds stays allowed, so a record whose value has since dropped out of
+     * values() keeps saving until someone picks another.
+     *
+     * Not part of rules(): that runs on every live update, and a foreign field would
+     * query its model each time. Nobody picks a value outside the list in the form, so
+     * there is nothing to show while typing.
+     *
+     * @return array<string, array<int, mixed>>
+     */
+    protected function choiceRules(): array
+    {
+        $stored = $this->editing > 0 ? $this->getModel($this->editing) : null;
+        $rules = [];
+
+        foreach ($this->attributes() as $attribute) {
+            if ($attribute->disabled || $attribute->isAccessor || ($this->editorLocales() && $this->parentModule()->hasTranslation($attribute))) {
+                continue;
+            }
+
+            $key = 'data.'.$attribute->name;
+
+            // Not 'nullable', which would also let null past the attribute's own rules,
+            // nor 'array', which refuses null: a list is checked by its items, and
+            // anything else that is not empty is refused here.
+            $list = function (string $attr, mixed $value, \Closure $fail): void {
+                if ($value !== null && $value !== '' && ! is_array($value)) {
+                    $fail(__('validation.array', ['attribute' => $attr]));
+                }
+            };
+
+            if ($attribute->type === 'media') {
+                $rules[$key] = [$list];
+                $rules[$key.'.*'] = [Rule::exists(Media::class, 'id')];
+            } elseif ($attribute->type === 'pivot') {
+                $allowed = array_keys($attribute->getValues());
+                if ($stored) {
+                    $allowed = array_merge($allowed, $this->pivotData($attribute));
+                }
+                $rules[$key] = [$list];
+                $rules[$key.'.*'] = [Rule::in(array_map('strval', $allowed))];
+            } elseif ($attribute->type === 'foreign' || in_array($attribute->input, ['select', 'radio'], true)) {
+                $allowed = array_keys($attribute->getValues());
+                if ($allowed === [] && $attribute->type !== 'foreign') {
+                    // A select without values() offers nothing to check against.
+                    continue;
+                }
+                $current = $stored?->getRawOriginal($attribute->name);
+                if ($current !== null) {
+                    $allowed[] = $current;
+                }
+                // Nothing chosen is not a choice outside the list; whether it is allowed
+                // is up to required. "in" compares null as ''.
+                $allowed[] = '';
+                $rules[$key] = [Rule::in(array_map(fn ($value) => (string) enum_value($value), $allowed))];
+            }
+        }
+
+        return $rules;
+    }
+
+    /**
      * The section definitions of a sections attribute, keyed by section name.
      *
      * @return Collection<string, Section>
@@ -2082,7 +2149,7 @@ class Editor extends Component
             }
         }
 
-        $validator = Validator::make(['data' => $data], $this->rules($id), $this->messages(), $this->validationAttributes());
+        $validator = Validator::make(['data' => $data], array_merge_recursive($this->rules($id), $this->choiceRules()), $this->messages(), $this->validationAttributes());
         if ($validator->fails()) {
             $this->toastValidationErrors($validator);
             // Show validation errors
@@ -2235,6 +2302,12 @@ class Editor extends Component
 
             $this->updateAttributes($model);
 
+            // The form does not write the parent of a treeview row (see RecordDraft), so
+            // a copy is put next to the record it copies, the way it always landed.
+            if ($this->editing > 0 && $tree = $this->parentModule()->treeview()) {
+                $model->{$tree->name} = $this->getModel($this->editing)->{$tree->name};
+            }
+
             $model->save();
 
             // Set media updated to all possible media attributes to force syncing all media
@@ -2283,13 +2356,18 @@ class Editor extends Component
     /**
      * Add the selected files from the file browser to the attribute value
      *
-     * @param  array<int, string>  $files
+     * @param  array<int, mixed>  $files  From the browser, so not necessarily strings
      * @return void
      */
     #[On('selectBrowsedFiles')]
     public function selectBrowsedFiles(string $attribute, array $files)
     {
-        $this->data[$attribute] = trim($this->data[$attribute].PHP_EOL.implode(PHP_EOL, $files));
+        if (! $this->editsAttribute($attribute) || ! is_string($this->data[$attribute] ?? '')) {
+            return;
+        }
+
+        $files = array_filter($files, 'is_string');
+        $this->data[$attribute] = trim(($this->data[$attribute] ?? '').PHP_EOL.implode(PHP_EOL, $files));
     }
 
     /**
@@ -2379,21 +2457,56 @@ class Editor extends Component
     /**
      * Add the selected media files from the file browser to the mediable attribute
      *
-     * @param  array<int, string>  $files  File names, resolved to Media below
+     * @param  array<int, mixed>  $files  File names, resolved to Media below. From the browser, so not necessarily strings
      * @return void
      */
     #[On('selectMediaFiles')]
     public function selectMediaFiles(string $attribute, array $files)
     {
+        if (! $this->editsAttribute($attribute)) {
+            return;
+        }
+
         $this->mediaUpdated[$attribute] = $attribute;
         foreach ($files as $file) {
-            $media = Media::forFile($file);
-            $this->data[$attribute][] = $media->id;
+            // The file browser sends paths it listed itself; anything else is skipped
+            // before it reaches the disk, which refuses a path that leaves it by throwing.
+            if (! is_string($file) || $file === '' || preg_match('#(^|/)\.#', $file)) {
+                continue;
+            }
+            if ($media = Media::forFile($file)) {
+                $this->data[$attribute][] = $media->id;
+            }
         }
+    }
+
+    /**
+     * Whether $attribute names a field of this form: one of its attributes, or a field of
+     * one of its sections, which lives in $data under {field}.{index}.{name}. The media
+     * and file helpers are called from the browser with the name of the field they work
+     * on, and a name the form does not have would be read from $data as a key that is
+     * not there.
+     */
+    private function editsAttribute(mixed $attribute): bool
+    {
+        if (! is_string($attribute)) {
+            return false;
+        }
+
+        if ($this->attributes()->contains('name', $attribute)) {
+            return true;
+        }
+
+        return substr_count($attribute, '.') === 2
+            && $this->attributes()->where('type', 'sections')->contains('name', Str::before($attribute, '.'));
     }
 
     public function unselectMedia($attribute, $id)
     {
+        if (! $this->editsAttribute($attribute) || ! is_array($this->data[$attribute] ?? null)) {
+            return;
+        }
+
         $this->mediaUpdated[$attribute] = $attribute;
         unset($this->data[$attribute][$id]);
         $this->data[$attribute] = array_values($this->data[$attribute]);
@@ -2401,6 +2514,10 @@ class Editor extends Component
 
     public function unselectFile($attribute, $id)
     {
+        if (! $this->editsAttribute($attribute) || ! is_string($this->data[$attribute] ?? null)) {
+            return;
+        }
+
         $data = explode(PHP_EOL, $this->data[$attribute]);
         unset($data[$id]);
         $this->data[$attribute] = implode(PHP_EOL, $data);
@@ -2408,6 +2525,10 @@ class Editor extends Component
 
     public function sortData($attribute, $old, $new)
     {
+        if (! $this->editsAttribute($attribute) || ! is_int($old) || ! is_int($new) || ! isset($this->data[$attribute])) {
+            return;
+        }
+
         if (is_array($this->data[$attribute])) {
             $out = array_splice($this->data[$attribute], $old, 1);
             array_splice($this->data[$attribute], $new, 0, $out);
