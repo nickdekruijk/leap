@@ -25,8 +25,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   one the field offers; a value the record already holds keeps saving. A tree field
   (the parent of a page) is no longer written from the form at all, since the form has
   no field for it: a page moves by dragging it in the index, and save as copy puts the
-  copy next to the original. A section's `_view` is taken from its definition, or from
-  what was stored for a section without a view of its own.
+  copy next to the original. A page's slug is checked against the pages under the
+  parent it really has. A section's `_view` is taken from its definition, or for a
+  section without a view of its own from what was stored for that same section, also
+  in a copy. Media in a section, and the related records an import attaches, are
+  checked too: an id that does not exist, or that the field does not offer, is skipped.
 - **A Livewire property the panel locks answers 403 when the browser sets it anyway.**
   Livewire throws `CannotUpdateLockedPropertyException`, which reached the error
   tracker as a 500. It is now mapped to a 403, which is not reported. This applies to
@@ -49,8 +52,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Clicking a failed upload while it is still sending no longer breaks the
   filemanager.** A late progress update brought the row back without its name.
 - **Renaming with an empty name shows a message instead of an error page.**
+- **Renaming a file to `folder/name.jpg` opens that folder with the file selected.**
+  The file was moved, but the folder stayed closed and the selection pointed at a file
+  that was no longer there.
+- **An upload that arrives without a file is marked as failed.** The row stayed at its
+  last progress and the filemanager kept waiting for it.
 - **Sorting or filtering on a column the index does not show is ignored.** Both took
   any name the browser sent, and a name the module does not have was an error page.
+  The columns are the ones `indexAttributes()` returns, so a module that overrides it
+  can still sort and filter on what it adds.
 - **The media and file buttons of the editor ignore a field the form does not have**,
   and a file path the file browser did not list.
 - **The import screen opens for a module that imports into a rich text or code field.**

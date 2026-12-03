@@ -995,10 +995,44 @@ class Editor extends Component
             return $rule;
         }
 
-        $value = $this->data[$siblingColumn] ?? null;
+        $value = $this->slugSiblingValue($siblingColumn);
 
         return $rule.','.$siblingColumn.','.($value === null || $value === '' ? 'NULL' : $value);
     }
+
+    /**
+     * The parent a slug is checked against: the one the record will be saved under.
+     *
+     * When the sibling column is a field of the form, a select or a foreign key, that is
+     * what the form holds, which is saved and checked. A treeview parent is not written
+     * from the form (see RecordDraft): a stored record keeps the parent it has, which a
+     * copy takes over, and a new one starts at the root. $data could only be stale there,
+     * after a drag in the index while the editor was open, or set by hand.
+     */
+    protected function slugSiblingValue(string $siblingColumn): mixed
+    {
+        $attribute = $this->attributes()->firstWhere('name', $siblingColumn);
+        if ($attribute && $attribute->type !== 'tree') {
+            return $this->data[$siblingColumn] ?? null;
+        }
+
+        if (! isset($this->editing) || $this->editing < 1) {
+            return null;
+        }
+
+        // rules() runs on every live update, so the record is read once per request
+        $this->storedSiblingValues[$this->editing] ??= ['value' => $this->getModel($this->editing)->{$siblingColumn}];
+
+        return $this->storedSiblingValues[$this->editing]['value'];
+    }
+
+    /**
+     * slugSiblingValue() per record, for one request. Protected, so Livewire neither
+     * persists nor restores it.
+     *
+     * @var array<int, array{value: mixed}>
+     */
+    protected array $storedSiblingValues = [];
 
     /**
      * Return the validation rules from the attributes
@@ -1063,7 +1097,7 @@ class Editor extends Component
                     // "/" is the reserved homepage slug (see HasSlug) and only means anything at
                     // the root: deeper in the tree it collides with its parent's own URL and the
                     // page becomes unreachable, so refuse it there.
-                    if (! empty($this->data[$siblingColumn])) {
+                    if (! empty($this->slugSiblingValue($siblingColumn))) {
                         $validate[] = 'not_in:/';
                     }
                 }
@@ -2165,19 +2199,27 @@ class Editor extends Component
         }
     }
 
-    private function updateAttributes(Model &$model)
+    private function updateAttributes(Model &$model, ?Model $stored = null)
     {
         // Shared with the preview controller, which fills a model the same way without
         // saving it. One implementation, so a preview cannot show something saving
         // would not have produced.
-        RecordDraft::apply($model, $this->attributes(), $this->data);
+        RecordDraft::apply($model, $this->attributes(), $this->data, stored: $stored);
     }
 
     public function syncMedia(Model $model)
     {
         foreach ($this->mediaUpdated as $attribute) {
             Mediable::where('mediable_type', $model::class)->where('mediable_id', $model->getKey())->where('mediable_attribute', $attribute)->delete();
-            foreach ($this->data[$attribute] ?? [] as $sort => $media_id) {
+
+            // The ids come from $data, which the browser can set: only media that exist
+            // are attached, in the order given. That covers the fields of sections too,
+            // which choiceRules() does not reach ({field}.{index}.{name}).
+            $ids = is_array($this->data[$attribute] ?? null) ? array_values(array_filter($this->data[$attribute], 'is_numeric')) : [];
+            $existing = $ids ? array_map('intval', Media::whereIn('id', $ids)->pluck('id')->all()) : [];
+            $ids = array_values(array_filter($ids, fn ($id) => in_array((int) $id, $existing, true)));
+
+            foreach ($ids as $sort => $media_id) {
                 Mediable::create([
                     'media_id' => $media_id,
                     'mediable_type' => $model::class,
@@ -2299,13 +2341,14 @@ class Editor extends Component
         if ($this->isValid()) {
             // Create new model
             $model = $this->getModel();
+            $original = $this->editing > 0 ? $this->getModel($this->editing) : null;
 
-            $this->updateAttributes($model);
+            $this->updateAttributes($model, $original);
 
             // The form does not write the parent of a treeview row (see RecordDraft), so
             // a copy is put next to the record it copies, the way it always landed.
-            if ($this->editing > 0 && $tree = $this->parentModule()->treeview()) {
-                $model->{$tree->name} = $this->getModel($this->editing)->{$tree->name};
+            if ($original && $tree = $this->parentModule()->treeview()) {
+                $model->{$tree->name} = $original->{$tree->name};
             }
 
             $model->save();

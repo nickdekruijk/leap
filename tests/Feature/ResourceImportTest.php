@@ -2,12 +2,18 @@
 
 namespace NickDeKruijk\Leap\Tests\Feature;
 
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
 use NickDeKruijk\Leap\Leap;
 use NickDeKruijk\Leap\Livewire\Redirects;
 use NickDeKruijk\Leap\Models\Redirect;
+use NickDeKruijk\Leap\Tests\Fixtures\FilterModel;
+use NickDeKruijk\Leap\Tests\Fixtures\FilterTag;
+use NickDeKruijk\Leap\Tests\Fixtures\PivotImportResource;
 use NickDeKruijk\Leap\Tests\Fixtures\User;
 use NickDeKruijk\Leap\Tests\TestCase;
 
@@ -93,5 +99,41 @@ class ResourceImportTest extends TestCase
             ->assertOk();
 
         $this->assertSame('/nieuw', Redirect::firstWhere('path', 'oud')?->destination);
+    }
+
+    /**
+     * The tags every imported row gets are ticked in the browser: only those the field
+     * offers are attached.
+     */
+    public function test_an_import_only_attaches_related_records_the_field_offers(): void
+    {
+        Schema::create('filter_tags', function (Blueprint $table): void {
+            $table->id();
+            $table->string('name');
+        });
+        Schema::create('filter_models', function (Blueprint $table): void {
+            $table->id();
+            $table->string('title');
+            $table->unsignedBigInteger('author_id')->nullable();
+        });
+        Schema::create('filter_taggables', function (Blueprint $table): void {
+            $table->unsignedBigInteger('filter_tag_id');
+            $table->unsignedBigInteger('filter_taggable_id');
+            $table->string('filter_taggable_type');
+        });
+        $tag = FilterTag::create(['name' => 'Nieuws']);
+        Leap::context()->setModule(PivotImportResource::class)->setPermissions([
+            PivotImportResource::class => ['read' => true, 'create' => true, 'update' => true, 'delete' => false],
+        ]);
+
+        Livewire::test(PivotImportResource::class)
+            ->set('importCSV', UploadedFile::fake()->createWithContent('rows.csv', "Eerste\n"))
+            ->set('importColumns.0', 'title')
+            ->set('data.tags', [$tag->id, 999999])
+            ->call('import')
+            ->assertOk();
+
+        $this->assertNotNull(FilterModel::firstWhere('title', 'Eerste'));
+        $this->assertSame([$tag->id], DB::table('filter_taggables')->pluck('filter_tag_id')->map(fn ($id) => (int) $id)->all());
     }
 }

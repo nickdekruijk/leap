@@ -166,6 +166,8 @@ class FileManager extends Module
 
         $uploaded = $this->uploads[$id]['file'] ?? null;
         if (! $uploaded) {
+            $this->failUpload($id);
+
             return;
         }
 
@@ -178,7 +180,7 @@ class FileManager extends Module
         if (is_string($uploaded)) {
             $uploaded = $this->temporaryUploadFromReference($uploaded);
             if (! $uploaded) {
-                $this->dispatch('toast-error', __('leap::filemanager.upload_failed', ['attribute' => $this->uploadName($id)]))->to(Toasts::class);
+                $this->failUpload($id);
 
                 return;
             }
@@ -186,6 +188,8 @@ class FileManager extends Module
 
         // Anything else in its place came from the browser as well.
         if (! $uploaded instanceof UploadedFile) {
+            $this->failUpload($id);
+
             return;
         }
 
@@ -305,10 +309,25 @@ class FileManager extends Module
 
     public function uploadFailed($id)
     {
-        if (! $this->isUploadKey($id) || ! isset($this->uploads[$id])) {
+        if (! $this->isUploadKey($id)) {
             return;
         }
 
+        $this->failUpload($id);
+    }
+
+    /**
+     * Mark an upload that uploadDone() can not use as failed. Left as it was, the row
+     * stays at its last progress without an error, uploading() keeps saying true, and
+     * the panel waits for a file that will not come.
+     */
+    private function failUpload(int|string $id): void
+    {
+        if (! is_array($this->uploads[$id] ?? null)) {
+            return;
+        }
+
+        $this->uploads[$id]['error'] = true;
         $this->dispatch('toast-error', __('leap::filemanager.upload_failed', ['attribute' => $this->uploadName($id)]))->to(Toasts::class);
     }
 
@@ -967,9 +986,14 @@ class FileManager extends Module
                 $this->newFileName = substr($this->newFileName, 3);
                 $this->closeDirectory(count($this->openFolders) - 1);
             } elseif (str_contains($this->newFileName, '/')) {
-                // Moving to new folder, only return the part after the first slash and open new directory
-                $this->newFileName = substr($this->newFileName, strpos($this->newFileName, '/') + 1);
-                $this->openDirectory(urlencode(substr($this->newFileName, 0, strpos($this->newFileName, '/'))), count($this->openFolders) + 1);
+                // Moving into a folder: open it, and select the file by the part after
+                // the slash. The folder name is read before the name is cut, and the
+                // listing is read again first: openDirectory() only opens a folder it
+                // shows, and the move may just have made this one.
+                $folder = Str::before($this->newFileName, '/');
+                $this->newFileName = Str::after($this->newFileName, '/');
+                unset($this->columns);
+                $this->openDirectory(urlencode($folder), count($this->openFolders) + 1);
             }
 
             // Set new selected file

@@ -692,7 +692,10 @@ class Resource extends Module
                     $model->save();
                     // Handle pivot attributes
                     foreach ($this->importAttributes()->where('type', 'pivot') as $attribute) {
-                        $model->{$attribute->name}()->sync($this->data[$attribute->name]);
+                        // Ticked in the browser: only the ids the field offers
+                        $offered = array_map('strval', array_keys($attribute->getValues()));
+                        $ids = array_filter((array) ($this->data[$attribute->name] ?? []), fn ($id) => is_scalar($id) && in_array((string) $id, $offered, true));
+                        $model->{$attribute->name}()->sync(array_values($ids));
                     }
                 }
             }
@@ -866,7 +869,7 @@ class Resource extends Module
 
         // Only a column the index shows, the ones it offers a header for. The name comes
         // from the browser.
-        $indexAttribute = $this->allAttributes(true)->firstWhere('name', $attribute);
+        $indexAttribute = $this->indexAttributes()->firstWhere('name', $attribute);
         if (! $indexAttribute) {
             return;
         }
@@ -1210,7 +1213,7 @@ class Resource extends Module
      */
     public function filterBy($attribute, $value)
     {
-        if (! is_string($attribute) || ! $this->allAttributes(true)->where('filterable')->contains('name', $attribute)) {
+        if (! is_string($attribute) || ! $this->indexAttributes()->where('filterable')->contains('name', $attribute)) {
             return;
         }
         if ($value !== null && ! is_scalar($value)) {

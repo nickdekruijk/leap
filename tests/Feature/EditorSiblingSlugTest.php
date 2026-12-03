@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Validator;
 use NickDeKruijk\Leap\Leap;
 use NickDeKruijk\Leap\Livewire\Editor;
 use NickDeKruijk\Leap\Tests\Fixtures\SlugResource;
+use NickDeKruijk\Leap\Tests\Fixtures\TreeParentSlugResource;
 use NickDeKruijk\Leap\Tests\Fixtures\TreeSlugModel;
 use NickDeKruijk\Leap\Tests\Fixtures\TreeSlugResource;
 use NickDeKruijk\Leap\Tests\TestCase;
@@ -159,5 +160,31 @@ class EditorSiblingSlugTest extends TestCase
 
         $this->assertTrue($fails(1), 'A sibling already uses this slug.');
         $this->assertFalse($fails(2), 'Another parent is free to reuse it.');
+    }
+
+    /**
+     * A treeview parent is not written from the form, so the slug is checked against the
+     * parent the record is stored under, not the one $data holds: that can be stale after
+     * a drag in the index while the editor was open, or set by hand.
+     */
+    public function test_a_treeview_slug_is_checked_against_the_stored_parent(): void
+    {
+        $portal = TreeSlugModel::create(['title' => 'Portaal']);
+        $page = TreeSlugModel::create(['title' => 'Home', 'parent' => $portal->id]);
+
+        $editor = $this->editor(TreeParentSlugResource::class, ['title' => 'Home', 'slug' => '/', 'parent' => null]);
+        $editor->editing = $page->id;
+
+        $this->assertContains('not_in:/', $editor->rules($page->id)['data.slug'], 'The stored page has a parent, so "/" is refused.');
+        $this->assertStringEndsWith(',parent,'.$portal->id, $this->slugRule($editor));
+    }
+
+    public function test_a_new_treeview_record_is_checked_at_the_root(): void
+    {
+        $editor = $this->editor(TreeParentSlugResource::class, ['title' => 'Home', 'slug' => 'home', 'parent' => 7]);
+        $editor->editing = Editor::CREATE_NEW;
+
+        $this->assertStringEndsWith(',parent,NULL', $this->slugRule($editor));
+        $this->assertNotContains('not_in:/', $editor->rules()['data.slug']);
     }
 }

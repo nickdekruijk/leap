@@ -41,8 +41,9 @@ final class RecordDraft
      * @param  Collection<int, Attribute>  $attributes  The editable attributes, indexOnly ones already dropped
      * @param  array<string, mixed>  $data  The editor's data array; normalised in place
      * @param  bool  $passwords  False to leave password fields alone, for a preview that would only hash a value nothing reads
+     * @param  Model|null  $stored  The record as it is stored, when that is not $model: a copy is a new model, the record it copies is what was stored
      */
-    public static function apply(Model $model, Collection $attributes, array &$data, bool $passwords = true): void
+    public static function apply(Model $model, Collection $attributes, array &$data, bool $passwords = true, ?Model $stored = null): void
     {
         // Made on first use, and then the same one for every rich-text value of this
         // record: building its list of allowed elements is the costly part.
@@ -96,7 +97,7 @@ final class RecordDraft
                 }
                 if ($attribute->type == 'sections') {
                     // Extra treatment for each section
-                    $storedSections = $model->getOriginal($attribute->name);
+                    $storedSections = ($stored ?? $model)->getOriginal($attribute->name);
                     foreach ($data[$attribute->name] ?? [] as $key => $section) {
                         if (! is_array($section)) {
                             continue;
@@ -111,7 +112,12 @@ final class RecordDraft
                         if ($definition?->view) {
                             $data[$attribute->name][$key]['_view'] = $definition->view;
                         } elseif (! $definition || ! collect($definition->attributes)->contains('name', '_view')) {
-                            $storedView = is_array($storedSections) ? ($storedSections[$key]['_view'] ?? null) : null;
+                            // Only from the same section: a key that was taken away and
+                            // handed to a new section in this session is not that section.
+                            $storedSection = is_array($storedSections) ? ($storedSections[$key] ?? null) : null;
+                            $storedView = is_array($storedSection) && ($storedSection['_name'] ?? null) === ($section['_name'] ?? null)
+                                ? ($storedSection['_view'] ?? null)
+                                : null;
                             if ($storedView === null) {
                                 unset($data[$attribute->name][$key]['_view']);
                             } else {

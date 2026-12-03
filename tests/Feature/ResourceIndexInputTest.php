@@ -6,6 +6,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 use Livewire\Livewire;
 use NickDeKruijk\Leap\Leap;
+use NickDeKruijk\Leap\Tests\Fixtures\ExtraIndexColumnResource;
 use NickDeKruijk\Leap\Tests\Fixtures\StaticGetModel;
 use NickDeKruijk\Leap\Tests\Fixtures\StaticGetResource;
 use NickDeKruijk\Leap\Tests\Fixtures\User;
@@ -59,5 +60,23 @@ class ResourceIndexInputTest extends TestCase
             ->assertOk()
             ->call('filterBy', 'value', 'one')
             ->assertSet('filters', ['value' => 'one']);
+    }
+
+    /**
+     * The index shows what indexAttributes() returns, and a module may override it. A
+     * column it adds can be sorted and filtered like the others.
+     */
+    public function test_a_column_added_by_index_attributes_can_be_sorted_and_filtered(): void
+    {
+        Leap::context()->setModule(ExtraIndexColumnResource::class)->setPermissions([
+            ExtraIndexColumnResource::class => ['read' => true, 'create' => false, 'update' => false, 'delete' => false],
+        ]);
+
+        Livewire::test(ExtraIndexColumnResource::class)
+            ->call('order', 'secret')
+            ->assertSet('orderBy', 'secret')
+            ->call('filterBy', 'secret', 'z')
+            ->assertSet('filters', ['secret' => 'z'])
+            ->assertOk();
     }
 }

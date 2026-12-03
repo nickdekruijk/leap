@@ -240,6 +240,56 @@ class FileManagerHardeningTest extends TestCase
     }
 
     /**
+     * An upload uploadDone() can not use is marked as failed, so the panel stops
+     * waiting for it: before, the row stayed at its progress and uploading() true.
+     */
+    public function test_an_upload_without_a_usable_file_is_marked_as_failed(): void
+    {
+        foreach ([3, null] as $file) {
+            $fm = Livewire::test(FileManager::class)
+                ->call('uploadStart', 'u1', 'a.png', 10)
+                ->set('uploads.u1.file', $file)
+                ->call('uploadDone', 'u1')
+                ->assertDispatched('toast-error');
+
+            $this->assertFalse($fm->instance()->uploading());
+            $this->assertTrue($fm->instance()->uploadRows()['u1']['error']);
+        }
+
+        $fm = Livewire::test(FileManager::class)
+            ->call('uploadStart', 'u1', 'a.png', 10)
+            ->call('uploadFailed', 'u1');
+
+        $this->assertFalse($fm->instance()->uploading());
+    }
+
+    /**
+     * "map/naam.jpg" moves the file into a folder and opens that folder with the file
+     * selected, also when the move made the folder. The folder was looked up after
+     * its name had been cut off, so it never opened and the selection pointed at a
+     * file that was no longer in the open folder.
+     */
+    public function test_renaming_into_a_folder_opens_it_with_the_file_selected(): void
+    {
+        Storage::disk('public')->put('photo.jpg', 'x');
+        Storage::disk('public')->put('logo.jpg', 'x');
+        Storage::disk('public')->makeDirectory('archief');
+
+        foreach (['photo.jpg' => 'archief', 'logo.jpg' => 'nieuw'] as $file => $folder) {
+            $fm = Livewire::test(FileManager::class)
+                ->call('selectFile', urlencode($file), 0)
+                ->set('newFileName', $folder.'/'.$file)
+                ->call('renameSelectedFile')
+                ->assertNotDispatched('toast-error');
+
+            Storage::disk('public')->assertExists($folder.'/'.$file);
+            Storage::disk('public')->assertMissing($file);
+            $this->assertSame([1 => $folder], $fm->get('openFolders'));
+            $this->assertSame([$file], $fm->get('selectedFiles'));
+        }
+    }
+
+    /**
      * newFileName had no default: renaming before editFile() read a property that was
      * never set, and after editFile(true) closed the input it was null.
      */
