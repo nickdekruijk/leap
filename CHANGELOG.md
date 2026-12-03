@@ -5,6 +5,19 @@ All notable changes to `nickdekruijk/leap` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.24.3] - 2026-12-03
+
+### Fixed
+
+- **Uploading many files at once no longer fails.** The filemanager started every file
+  of a selection or drop at the same moment, and each file costs two method calls that
+  Livewire sends in one request. From 26 files that request went past Livewire 4's
+  `payload.max_calls` (50), and the upload failed with a `TooManyCallsException` (forty
+  files was eighty calls). Files are now uploaded three at a time, the next one starting
+  when one is done, so a request carries at most nine calls however many files there
+  are. A file too large to upload waits for its error to come back before the next
+  starts, so a pile of those cannot add up in one request either.
+
 ## [1.24.2] - 2026-12-03
 
 ### Fixed

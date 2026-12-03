@@ -1,20 +1,39 @@
 <main class="leap-main leap-filemanager" x-data="{
     uploadFiles: function(el) {
+        // A few files at a time: every file costs method calls, and Livewire sends
+        // all calls made in the same tick as one request, which it refuses past
+        // payload.max_calls (50). Forty files at once was eighty calls.
+        const queue = [...el.files];
         const uploadStart = new Date().getTime();
-        [...el.files].forEach((file, index) => {
-            $wire.uploadStart(uploadStart + index, file.name, file.size);
-            if (file.size <= @js($this->maxUploadSize())) {
-                $wire.upload('uploads.' + (uploadStart + index) + '.file', file, () => {
-                    $wire.uploadDone(uploadStart + index);
-                }, () => {
-                    $wire.uploadFailed(uploadStart + index);
-                }, (event) => {
-                    $wire.set('uploads.' + (uploadStart + index) + '.progress', event.detail.progress);
-                }, () => {
-                    // Cancelled callback...
-                });
+        let index = 0;
+        const next = () => {
+            if (! queue.length) {
+                return;
             }
-        });
+            const file = queue.shift();
+            const id = uploadStart + index++;
+            const started = $wire.uploadStart(id, file.name, file.size);
+            if (file.size > @js($this->maxUploadSize())) {
+                // Not sent, only reported: the next one waits for that answer, so
+                // a pile of large files does not end up in one request after all.
+                started.finally(next);
+                return;
+            }
+            $wire.upload('uploads.' + id + '.file', file, () => {
+                $wire.uploadDone(id);
+                next();
+            }, () => {
+                $wire.uploadFailed(id);
+                next();
+            }, (event) => {
+                $wire.set('uploads.' + id + '.progress', event.detail.progress);
+            }, () => {
+                next();
+            });
+        };
+        for (let i = 0; i < 3; i++) {
+            next();
+        }
     }
 }">
     <header class="leap-header">
