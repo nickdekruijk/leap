@@ -5,6 +5,18 @@ All notable changes to `nickdekruijk/leap` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Documentation
+
+- **`leap:images --warm` is no longer a deploy step.** `docs/images.md` (Deploying) and
+  `docs/upgrading.md` still said the copies live in `public/img` and start empty after a
+  deploy. Since 1.11 they live in `storage/app/leap-images`, so with shared storage they
+  outlive every deploy, and `--warm` only made every width of every image, also widths no
+  view asks for. The docs now keep `--warm` for empty storage (a move to another server,
+  or after `--clear`), limited with `--preset`. The help text of `leap:images --warm`
+  says the same.
+
 ## [1.25.0] - 2026-12-03
 
 ### Security

@@ -12,9 +12,11 @@ use NickDeKruijk\Leap\Models\Media;
 /**
  * Housekeeping for the resized copies under leap.images.
  *
- * --warm exists because a deploy to a fresh release directory starts with an
- * empty cache: without it the first visitors after every deploy pay for every
- * image on the site. --prune exists because nothing else ever deletes: a URL
+ * --warm is for empty storage: a move to another server without
+ * storage/app/leap-images, or after --clear. It is not a deploy step: the copies
+ * live in storage, which a release-based deploy shares, so they outlive every
+ * deploy. It makes every width of every image, so --preset limits it to the
+ * widths the site uses. --prune exists because nothing else ever deletes: a URL
  * carries the file's hash, so replacing an image leaves its old copies behind
  * as orphans rather than overwriting them.
  */
@@ -27,7 +29,7 @@ class ImageCommand extends Command
      */
     protected $signature = 'leap:images
         {--sync : Re-read every image from disk. Run this after writing files outside leap (an rsync, a deploy script, a database import): nothing else re-reads the row that every URL is built from, and the web server answers those URLs off disk without asking PHP anything that would let it notice}
-        {--warm : Generate every copy that is missing, so the first visitor after a deploy does not pay for it. A fresh release directory starts empty}
+        {--warm : Generate every copy that is missing, for empty storage: a move to another server, or after --clear. Not needed after a deploy, the copies live in storage/app/leap-images. Every width of every image, so limit it with --preset}
         {--prune : Delete copies nothing points at any more. A copy is addressed by the hash of what it was made from, so nothing is ever overwritten: a replaced or deleted image leaves its old copies behind. Leap takes those along itself, so this is for what happened out of its sight}
         {--clear : Delete every generated copy and start over. They come back one at a time as they are asked for, or all at once with --warm}
         {--preset= : Limit --warm to a single preset}

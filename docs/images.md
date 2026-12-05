@@ -345,12 +345,17 @@ the component emits the same `<img>` with the same ladder it always did.
 
 ## Deploying
 
-The generated copies live in `public/img`, so:
+The generated copies live in `storage/app/leap-images`, served through the link
+`public/img` that `php artisan storage:link` makes, so:
 
 - Add `/public/img` to `.gitignore`.
-- If you deploy to a fresh release directory, either symlink `public/img` to shared
-  storage or run `php artisan leap:images --warm` after deploying — otherwise the first
-  visitors after every deploy pay for every image on the site.
+- Run `php artisan storage:link` in the deploy script. With a release-based deploy that
+  shares `storage` between releases (zero-downtime on Forge), the copies made before a
+  deploy are still there after it: there is nothing to generate after deploying.
+- `php artisan leap:images --warm` is not a deploy step. It makes every width of every
+  image, also widths no view ever asks for. It is for empty storage only: a move to
+  another server without `storage/app/leap-images`, or after `--clear`. Limit it with
+  `--preset` to the widths the site uses.
 - Serve them with a long cache. Apache:
 
   ```apache

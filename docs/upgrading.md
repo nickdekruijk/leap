@@ -387,7 +387,6 @@ Then `/public/img` in `.gitignore`.
 ### Removing imageresize
 
 ```bash
-php artisan leap:images --warm     # optional, but the first visitor pays otherwise
 composer remove nickdekruijk/imageresize
 rm config/imageresize.php
 rm -rf public/resized
@@ -405,8 +404,9 @@ And swap the `.gitignore` line from `/public/resized` to `/public/img`.
   the file does, so `max-age=31536000, immutable` is safe by construction. See
   [images.md](images.md#deploying).
 
-If the site deploys to a fresh release directory, `public/img` starts empty every time:
-either symlink it to shared storage or add `leap:images --warm` as a post-deploy step.
+If the site deploys to a fresh release directory, run `php artisan storage:link` in the
+deploy script. The copies live in `storage/app/leap-images`, so with shared storage they
+outlive every deploy, and `leap:images --warm` is not needed after deploying.
 
 ### Worth knowing
 
