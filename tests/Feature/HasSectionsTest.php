@@ -3,6 +3,7 @@
 namespace NickDeKruijk\Leap\Tests\Feature;
 
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use NickDeKruijk\Leap\Tests\Fixtures\SectionsModel;
 use NickDeKruijk\Leap\Tests\TestCase;
@@ -230,5 +231,46 @@ class HasSectionsTest extends TestCase
         $model = SectionsModel::create(['blocks' => [['_name' => 'text', '_sort' => 1]]]);
 
         $this->assertSame('text', $model->sections('blocks')->first()['_name']);
+    }
+
+    /**
+     * A page asks for its sections more than once (body, chapter list, header): the media of
+     * the sections are read once (BOATRENTALGUIDE-9, five reads on one article).
+     */
+    public function test_it_reads_the_media_once_per_page(): void
+    {
+        $model = $this->model([['_name' => 'text', '_sort' => 1]]);
+
+        DB::enableQueryLog();
+        $model->sections();
+        $model->sections();
+        $model->sections();
+        $reads = collect(DB::getQueryLog())->filter(fn (array $query): bool => str_contains($query['query'], 'mediables'));
+
+        $this->assertCount(1, $reads);
+    }
+
+    public function test_it_makes_the_sections_again_for_another_locale_or_a_changed_column(): void
+    {
+        config(['leap.locales' => ['nl' => 'Nederlands', 'en' => 'English']]);
+        app()->setLocale('en');
+        $model = $this->model([['_name' => 'text', '_sort' => 1, 'body' => ['nl' => 'Hallo', 'en' => 'Hello']]]);
+
+        $this->assertSame('Hello', $model->sections()->first()['body']);
+
+        app()->setLocale('nl');
+        $this->assertSame('Hallo', $model->sections()->first()['body']);
+
+        $model->sections = [['_name' => 'text', '_sort' => 1, 'body' => ['nl' => 'Dag', 'en' => 'Bye']]];
+        $this->assertSame('Dag', $model->sections()->first()['body']);
+    }
+
+    public function test_a_changed_section_does_not_reach_the_next_call(): void
+    {
+        $model = $this->model([['_name' => 'text', '_sort' => 1, 'body' => 'Hello']]);
+
+        $model->sections()->first()['body'] = 'Changed';
+
+        $this->assertSame('Hello', $model->sections()->first()['body']);
     }
 }

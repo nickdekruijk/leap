@@ -5,7 +5,17 @@ All notable changes to `nickdekruijk/leap` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.25.1] - 2026-12-05
+
+### Fixed
+
+- **`sections()` reads the media of a page once.** Every call ran the same `leap_mediables`
+  query again, so a page that asks for its sections in more than one place (the body, a
+  chapter list, a header) repeated it: five times on one article of a site, which Beacon
+  reported as an N+1. The result is now kept per model instance, attribute and locale, and
+  made again when the column changes. Every call gets its own copy of the sections, so a
+  template that changes one does not change it for the next. Media attached to the model
+  later in the same request show up on a fresh instance.
 
 ### Documentation
 

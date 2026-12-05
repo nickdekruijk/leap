@@ -21,11 +21,35 @@ use NickDeKruijk\Leap\Models\Mediable;
 trait HasSections
 {
     /**
+     * What sections() made, per attribute, locale and content of the column, so a page that asks
+     * for its sections more than once (the body, a chapter list, a header) reads its media once.
+     *
+     * @var array<string, Collection<array-key, ArrayObject<array-key, mixed>>>
+     */
+    protected array $leapSections = [];
+
+    /**
      * Return the sections of a page as a collection
+     *
+     * Made once per model instance, attribute and locale, and again when the column changed.
+     * Each call gets its own copy of every section, so a template that changes one does not
+     * change it for the next.
      *
      * @param  string  $attribute  The model attribute that has the sections, usualy a json column in the database
      */
     public function sections($attribute = 'sections'): Collection
+    {
+        $key = $attribute.'|'.app()->getLocale().'|'.md5(serialize($this->$attribute));
+
+        $this->leapSections[$key] ??= $this->makeSections($attribute);
+
+        return $this->leapSections[$key]->map(fn (ArrayObject $section) => clone $section);
+    }
+
+    /**
+     * @return Collection<array-key, ArrayObject<array-key, mixed>>
+     */
+    private function makeSections(string $attribute): Collection
     {
         $sections = $this->$attribute;
 
