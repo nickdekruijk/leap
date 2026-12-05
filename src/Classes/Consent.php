@@ -92,14 +92,27 @@ class Consent
         return static::categories()->flatMap(
             fn (array $category, string $key): array => collect($category['services'] ?? [])
                 ->flatMap(fn (array $service): array => collect($service['cookies'] ?? [])
-                    ->map(fn (array $cookie) => ['name' => static::resolveName($cookie['name'] ?? '')] + $cookie + [
-                        'category' => $key,
-                        'service' => $service['name'] ?? '',
-                        'provider' => $service['provider'] ?? '',
-                    ])
+                    ->map(fn (array $cookie): array => static::cookieRow($cookie, $key, $service))
                     ->all())
                 ->all()
         )->values();
+    }
+
+    /**
+     * One row of the cookie table: the declared cookie with its resolved name, and the
+     * category and service it belongs to.
+     *
+     * @param  array<string, mixed>  $cookie
+     * @param  array<string, mixed>  $service
+     * @return array<string, mixed>
+     */
+    protected static function cookieRow(array $cookie, string $category, array $service): array
+    {
+        return ['name' => static::resolveName((string) ($cookie['name'] ?? ''))] + $cookie + [
+            'category' => $category,
+            'service' => $service['name'] ?? '',
+            'provider' => $service['provider'] ?? '',
+        ];
     }
 
     /**
