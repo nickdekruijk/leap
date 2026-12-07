@@ -487,7 +487,8 @@ Supported directly (`leap.consent.matomo`) because its cookieless mode is genuin
 having: with `requireCookieConsent` it measures **every** visitor without setting a cookie,
 so the cookie law is never triggered and the people who refuse still show up in the
 figures. Consent only switches its cookies on, for better numbers. Nothing else can do
-this — GA4 and the rest belong behind consent in a `scripts_*` slot.
+this — GA4 and the rest belong behind consent in a `scripts_*` slot, or in a tag manager
+with [Google Consent Mode](#google-consent-mode).
 
 This is not a free pass: cookieless Matomo also needs IP anonymisation on, no sharing with
 third parties, and a processing agreement. Those are settings in Matomo and paperwork, not
@@ -517,6 +518,55 @@ The results page (see [Search](#search)) counts its first page as the site searc
 instead of a page view, and the pages after it as page views. The popup drops the term
 it was still waiting to report when Enter or "Show all" takes the visitor there, so a
 search is counted once.
+
+### Google Consent Mode
+
+For a site whose trackers run in Google Tag Manager or gtag.js, and which a marketing
+agency manages there. The tag manager then loads for every visitor, and each tag in it
+decides by the consent state what it may do: Google's own tags measure without cookies
+until consent is given, and a tag such as Clarity is set in the tag manager to require
+`analytics_storage`. Map each optional category to the consent types it grants:
+
+```php
+'consent' => [
+    'google' => [
+        'analytics' => ['analytics_storage'],
+        'marketing' => ['ad_storage', 'ad_user_data', 'ad_personalization'],
+    ],
+],
+```
+
+and include the view in the `<head>`, **before** the tag manager's snippet:
+
+```blade
+@include('leap::consent-google')
+{!! setting('html_head') !!}
+```
+
+It sets every mapped type to `denied` (or `granted` with `default` at `granted`), then
+sends a visitor's earlier choice straight away, read from the consent cookie, so no tag on
+any page starts on the default by mistake. A new choice reaches the tags through the
+`consent:change` event. With consent switched off, or without `google`, it renders
+nothing and the tag manager runs as before.
+
+The categories still declare the cookies the tags set, for the cookie table and the
+fingerprint. Those are set by scripts, so they are checked in a browser, not by
+`ConsentCookieDeclarationTest`.
+
+### Leaving out an example category
+
+The package's config ships example categories: `analytics` with Matomo, and `embeds` for
+YouTube and Vimeo. A published `config/leap.php` is merged into the package's config key
+by key, so a category left out of it is still there. Set it to `false` to drop it:
+
+```php
+'categories' => [
+    'embeds' => false,
+    'analytics' => [
+        'services' => [/* replaces Matomo: a list replaces the package's list whole */],
+    ],
+],
+```
 
 ### Shortening the accept label
 

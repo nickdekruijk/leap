@@ -56,11 +56,33 @@ class Consent
     /**
      * Every category, necessary first.
      *
+     * A category set to false is left out. The package's config ships example
+     * categories (Matomo, embedded video), and a site's published config is merged
+     * into it key by key, so leaving a category out of the site's config does not
+     * remove it. 'embeds' => false does.
+     *
      * @return Collection<string, array<string, mixed>>
      */
     public static function categories(): Collection
     {
-        return collect(config('leap.consent.categories', []));
+        return collect(config('leap.consent.categories', []))->reject(fn (mixed $category): bool => $category === false || $category === null);
+    }
+
+    /**
+     * Google Consent Mode: per optional category, the consent types it grants, from
+     * config('leap.consent.google'). Empty when the site does not use it, or when a
+     * category it names is not asked about.
+     *
+     * @return array<string, array<int, string>>
+     */
+    public static function google(): array
+    {
+        $optional = static::optionalCategories();
+
+        return collect(config('leap.consent.google') ?: [])
+            ->filter(fn (mixed $types, mixed $category): bool => $optional->has($category) && is_array($types) && $types !== [])
+            ->map(fn (array $types): array => array_values(array_map('strval', $types)))
+            ->all();
     }
 
     /**

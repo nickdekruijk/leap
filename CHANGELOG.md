@@ -5,6 +5,21 @@ All notable changes to `nickdekruijk/leap` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.26.0] - 2026-12-07
+
+### Added
+
+- **Google Consent Mode.** A site whose trackers run in Google Tag Manager maps its
+  categories to consent types in `leap.consent.google` and includes
+  `leap::consent-google` in the head, before the tag manager. The view sets the default
+  to denied, sends a visitor's earlier choice straight from the consent cookie, and
+  follows every new choice through the `consent:change` event. Without `google`, or with
+  consent switched off, it renders nothing. See `docs/template.md`, "Google Consent Mode".
+- **An example consent category can be left out.** The package's `analytics` (Matomo)
+  and `embeds` categories stayed in a site's config however its published config read,
+  because the two are merged key by key. `'embeds' => false` now drops a category from
+  the banner, the cookie table and the fingerprint.
+
 ## [1.25.1] - 2026-12-05
 
 ### Fixed

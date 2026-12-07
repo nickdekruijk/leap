@@ -1060,6 +1060,26 @@ return [
             'url' => env('MATOMO_URL'),
             'site_id' => env('MATOMO_SITE_ID'),
         ],
+
+        /*
+         | Google Consent Mode, for a site whose trackers run in Google Tag Manager or
+         | gtag.js. The tag manager then loads for everyone, and each tag in it decides
+         | by the consent state what it may do. Per optional category, the consent types
+         | it grants:
+         |
+         |     'google' => [
+         |         'analytics' => ['analytics_storage'],
+         |         'marketing' => ['ad_storage', 'ad_user_data', 'ad_personalization'],
+         |     ],
+         |
+         | and @include('leap::consent-google') in the <head>, before the tag manager's
+         | snippet. Null renders nothing.
+         |
+         | The categories above still declare the cookies, for the cookie table and the
+         | fingerprint. A category the site does not use can be left out with false,
+         | such as 'embeds' => false.
+         */
+        'google' => null,
     ],
 
     /*
