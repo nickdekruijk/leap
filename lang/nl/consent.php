@@ -2,7 +2,7 @@
 
 return [
     'title' => 'Cookies op deze website',
-    'body' => 'We gebruiken cookies die nodig zijn om de site te laten werken. Daarnaast willen we graag cookies plaatsen voor de doelen hieronder — alleen als je daarmee akkoord gaat.',
+    'body' => 'We gebruiken cookies die nodig zijn om de site te laten werken. Daarnaast willen we graag cookies plaatsen voor de doelen hieronder, maar alleen als je daarmee akkoord gaat.',
 
     'accept' => 'Alles accepteren',
     'accept_all' => 'Alles accepteren',
