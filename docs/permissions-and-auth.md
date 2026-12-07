@@ -75,6 +75,12 @@ Adding or removing a passkey first asks for the current password (Laravel's
 `auth.password_timeout`, three hours by default). The passkey routes are throttled
 (`passkeys.throttle`, `throttle:6,1` unless Fortify configures a limiter).
 
+## Changing the password
+
+A user changes their password on the **Profile** screen, with the current one. An
+account that has no password, because the host signs it in another way, sets its first
+one there without it.
+
 ## Password reset
 
 The forgot/reset password flow is off by default; switch it on with

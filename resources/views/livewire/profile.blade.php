@@ -22,7 +22,9 @@
         <form class="leap-form" wire:submit="submit">
             <fieldset class="leap-fieldset">
                 <h3>@lang('leap::auth.update_password')</h3>
-                <x-leap::input wire:model.live.blur="data.password_current" name="data.password_current" label="{{ __('leap::auth.password_current') }}" type="password" autocomplete="current-password" />
+                @if ($this->hasPassword)
+                    <x-leap::input wire:model.live.blur="data.password_current" name="data.password_current" label="{{ __('leap::auth.password_current') }}" type="password" autocomplete="current-password" />
+                @endif
                 <x-leap::input wire:model.live.blur="data.password_new" name="data.password_new" label="{{ __('leap::auth.password_new') }}" type="password" autocomplete="new-password" />
                 <x-leap::input wire:model.live.blur="data.password_new_confirmation" name="data.password_new_confirmation" label="{{ __('leap::auth.password_new_confirmation') }}" type="password" autocomplete="new-password" />
             </fieldset>

@@ -5,6 +5,18 @@ All notable changes to `nickdekruijk/leap` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.26.2] - 2026-12-07
+
+### Fixed
+
+- **An account without a password can set one on the Profile screen.** The screen asked
+  for the current password with every new one, so an account that signs in another way,
+  such as a login of the host itself, could never set its first. Without a password the
+  field for the current one is gone and a new password is enough. An account that has
+  one still needs it.
+- **The password fields are empty again after a change.** They stayed filled, so a second
+  save checked the old password against the new one and failed.
+
 ## [1.26.1] - 2026-12-07
 
 ### Fixed

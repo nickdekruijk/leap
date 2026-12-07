@@ -22,6 +22,7 @@ use NickDeKruijk\Leap\Module;
 use NickDeKruijk\Leap\Traits\ToastsValidationErrors;
 
 /**
+ * @property-read bool $hasPassword The #[Computed] hasPassword()
  * @property-read bool $twoFactorEmailEnabled The #[Computed] twoFactorEmailEnabled()
  */
 class Profile extends Module
@@ -264,6 +265,16 @@ class Profile extends Module
      * unless a host says otherwise.
      */
     /**
+     * Whether the account has a password. One that signs in another way, such
+     * as a login of the host itself, has none, and can not be asked for it.
+     */
+    #[Computed]
+    public function hasPassword(): bool
+    {
+        return filled($this->user->getAuthPassword());
+    }
+
+    /**
      * Whether the user confirmed their password recently enough for the
      * passkey management routes (Laravel's password.confirm middleware).
      */
@@ -318,7 +329,8 @@ class Profile extends Module
         return [
             'data.name' => $name,
             'data.email' => 'required|email:rfc,spoof,strict,filter', // ,dns
-            'data.password_current' => 'nullable|current_password:'.config('leap.guard').'|required_with:data.password_new',
+            // An account without a password sets its first one without a current one.
+            'data.password_current' => $this->hasPassword ? 'nullable|current_password:'.config('leap.guard').'|required_with:data.password_new' : 'nullable',
             'data.password_new' => ['nullable', 'different:data.password_current', Password::min(8)->letters()->mixedCase()->numbers()->symbols()->uncompromised()],
             'data.password_new_confirmation' => 'nullable|same:data.password_new|required_with:data.password_new',
         ];
@@ -366,6 +378,9 @@ class Profile extends Module
             if (isset($this->data['password_new'])) {
                 $this->log('update', 'new password');
                 $this->user->password = bcrypt($this->data['password_new']);
+                // The fields are for one change: left filled, the next save would
+                // check the old password against the new one.
+                unset($this->data['password_current'], $this->data['password_new'], $this->data['password_new_confirmation'], $this->hasPassword);
                 $this->dispatch('toast', __('leap::auth.password').' '.__('leap::resource.updated'))->to(Toasts::class);
             }
 
