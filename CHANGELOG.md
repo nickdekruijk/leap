@@ -5,6 +5,14 @@ All notable changes to `nickdekruijk/leap` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- **The passkey routes get the address check once.** `RestrictIp` was added to
+  `passkeys.middleware` on every boot, so after `config:cache` it stood in the list
+  twice. Harmless, as Laravel removes the duplicate, but the config no longer matched.
+
 ## [1.26.3] - 2026-12-08
 
 ### Security
