@@ -207,7 +207,11 @@ class ServiceProvider extends \Illuminate\Support\ServiceProvider
             // They live at the site root, outside the panel's route group, but they
             // are the panel's login: the address allowlist covers them like the
             // login screen.
-            config(['passkeys.middleware' => [...(array) config('passkeys.middleware', ['web']), RestrictIp::class]]);
+            // Only once: config:cache stores the value as it is after boot.
+            $passkeyMiddleware = (array) config('passkeys.middleware', ['web']);
+            if (! in_array(RestrictIp::class, $passkeyMiddleware, true)) {
+                config(['passkeys.middleware' => [...$passkeyMiddleware, RestrictIp::class]]);
+            }
             $this->loadRoutesFrom(
                 InstalledVersions::getInstallPath('laravel/passkeys').'/routes/routes.php'
             );

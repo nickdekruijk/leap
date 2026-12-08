@@ -52,19 +52,16 @@ class AllowedIpsTest extends TestCase
         }
     }
 
-    public function test_the_address_is_checked_before_the_csrf_token(): void
-    {
-        config()->set('leap.allowed_ips', ['203.0.113.4']);
-
-        $this->post(route('leap.logout'))->assertNotFound();
-    }
-
     public function test_the_address_check_runs_before_every_other_panel_middleware(): void
     {
-        // Livewire's persistent middleware sorts the panel's updates with the same list.
-        $route = app('router')->getRoutes()->getByName('leap.home');
+        // Checked on the sorted list rather than with a request: the CSRF check is off in
+        // tests, so a POST to logout would get its 404 in either order. Livewire's
+        // persistent middleware sorts the panel's updates with the same list.
+        foreach (['leap.home', 'leap.logout'] as $name) {
+            $route = app('router')->getRoutes()->getByName($name);
 
-        $this->assertSame(RestrictIp::class, app('router')->gatherRouteMiddleware($route)[0]);
+            $this->assertSame(RestrictIp::class, app('router')->gatherRouteMiddleware($route)[0], $name);
+        }
     }
 
     public function test_the_passkey_routes_are_behind_the_list(): void
@@ -72,6 +69,16 @@ class AllowedIpsTest extends TestCase
         config()->set('leap.allowed_ips', ['203.0.113.4']);
 
         $this->getJson(route('passkey.login-options'))->assertNotFound();
+    }
+
+    public function test_the_passkey_management_routes_are_behind_the_list(): void
+    {
+        config()->set('leap.allowed_ips', ['203.0.113.4']);
+
+        $this->actingAs($this->superuser())
+            ->getJson(route('passkey.registration-options'))
+            ->assertNotFound()
+            ->assertHeaderMissing('Location');
     }
 
     public function test_the_env_value_is_split_and_trimmed(): void
