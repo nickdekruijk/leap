@@ -100,6 +100,10 @@ round.
 `leap.allowed_ips` limits who can reach the panel at all. Set `LEAP_ALLOWED_IPS` to a
 comma separated list of IPs and CIDR ranges (`203.0.113.4,198.51.100.0/24`); any other
 address gets a 404 on every panel route, the login screen and the panel's Livewire
-updates included, so the panel does not reveal itself. Leave it empty for no
+updates included, so the panel does not reveal itself. The passkey routes
+(`/passkeys/...` and `/user/passkeys`) live at the site root but are the panel's login,
+so they answer the same 404. The address is checked before anything else, the session
+and the login check included: an address outside the list gets no redirect to the
+login screen and no session cookie. Leave it empty for no
 restriction. Behind a proxy or load balancer configure Laravel's trusted proxies first,
 otherwise the address checked is the proxy's.

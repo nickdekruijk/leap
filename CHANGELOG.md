@@ -5,6 +5,21 @@ All notable changes to `nickdekruijk/leap` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.26.3] - 2026-12-08
+
+### Security
+
+- **The address allowlist answers before the login check.** With `leap.allowed_ips` set,
+  a guest from another address got a redirect to the login screen on the panel's home
+  and module pages instead of a 404, which showed where the panel and its login are.
+  Laravel's middleware priority ran the session, the CSRF check and the login check
+  before the address check; it now runs first, so such a request gets a 404 without a
+  redirect or a session cookie, and a logout without a token a 404 instead of a 419.
+  The panel's Livewire updates follow the same order.
+- **The passkey routes are behind the allowlist too.** `/passkeys/...` and
+  `/user/passkeys` live at the site root, outside the panel's routes, and answered
+  every address. They now give a 404 outside the list, like the login screen.
+
 ## [1.26.2] - 2026-12-07
 
 ### Fixed

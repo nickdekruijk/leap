@@ -2,6 +2,7 @@
 
 namespace NickDeKruijk\Leap\Tests\Feature;
 
+use NickDeKruijk\Leap\Middleware\RestrictIp;
 use NickDeKruijk\Leap\Models\Role;
 use NickDeKruijk\Leap\Tests\Fixtures\User;
 use NickDeKruijk\Leap\Tests\TestCase;
@@ -37,6 +38,40 @@ class AllowedIpsTest extends TestCase
 
         $this->get(route('leap.login'))->assertOk();
         $this->actingAs($this->superuser())->get(route('leap.home'))->assertRedirect();
+    }
+
+    public function test_a_guest_outside_the_list_gets_a_404_without_a_redirect_to_the_login(): void
+    {
+        config()->set('leap.allowed_ips', ['203.0.113.4']);
+
+        foreach ([route('leap.home'), route('leap.module.profile')] as $url) {
+            $this->get($url)
+                ->assertNotFound()
+                ->assertHeaderMissing('Location')
+                ->assertCookieMissing(config('session.cookie'));
+        }
+    }
+
+    public function test_the_address_is_checked_before_the_csrf_token(): void
+    {
+        config()->set('leap.allowed_ips', ['203.0.113.4']);
+
+        $this->post(route('leap.logout'))->assertNotFound();
+    }
+
+    public function test_the_address_check_runs_before_every_other_panel_middleware(): void
+    {
+        // Livewire's persistent middleware sorts the panel's updates with the same list.
+        $route = app('router')->getRoutes()->getByName('leap.home');
+
+        $this->assertSame(RestrictIp::class, app('router')->gatherRouteMiddleware($route)[0]);
+    }
+
+    public function test_the_passkey_routes_are_behind_the_list(): void
+    {
+        config()->set('leap.allowed_ips', ['203.0.113.4']);
+
+        $this->getJson(route('passkey.login-options'))->assertNotFound();
     }
 
     public function test_the_env_value_is_split_and_trimmed(): void

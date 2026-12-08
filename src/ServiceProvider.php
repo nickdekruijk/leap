@@ -7,6 +7,8 @@ use Composer\InstalledVersions;
 use Illuminate\Console\Events\CommandFinished;
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Contracts\Foundation\CachesConfiguration;
+use Illuminate\Contracts\Http\Kernel as HttpKernelContract;
+use Illuminate\Foundation\Http\Kernel as HttpKernel;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
@@ -95,6 +97,18 @@ class ServiceProvider extends \Illuminate\Support\ServiceProvider
             RequireRole::class,
             RequireTwoFactorEnrollment::class,
         ]);
+
+        // RestrictIp answers before anything else on a panel route: before the session,
+        // the CSRF check and LeapAuth, which Laravel's middleware priority would otherwise
+        // move in front of it, so an address outside the list saw a redirect to the login
+        // screen instead of a 404. Through the kernel, because it copies its own list over
+        // the router's whenever it changes. TrustProxies is global middleware and has run
+        // by then, so $request->ip() is the visitor's own address.
+        $this->callAfterResolving(HttpKernelContract::class, function ($kernel): void {
+            if ($kernel instanceof HttpKernel) {
+                $kernel->prependToMiddlewarePriority(RestrictIp::class);
+            }
+        });
 
         $this->loadRoutesFrom(__DIR__.'/../routes/web.php');
 
@@ -190,6 +204,10 @@ class ServiceProvider extends \Illuminate\Support\ServiceProvider
             // to keep leap's own Livewire login), the package's routes would
             // never get registered by anyone. Load them directly instead of
             // relying on PasskeysServiceProvider's own auto-registration.
+            // They live at the site root, outside the panel's route group, but they
+            // are the panel's login: the address allowlist covers them like the
+            // login screen.
+            config(['passkeys.middleware' => [...(array) config('passkeys.middleware', ['web']), RestrictIp::class]]);
             $this->loadRoutesFrom(
                 InstalledVersions::getInstallPath('laravel/passkeys').'/routes/routes.php'
             );
