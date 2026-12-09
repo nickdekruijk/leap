@@ -1067,19 +1067,21 @@ class Editor extends Component
             // Walk thru the validation rules of each attribute. A slug is checked for
             // shape whether or not the project gave it rules of its own.
             if ($attribute->validate || $isSlug) {
+                // Work on a copy: the attributes are shared for the whole request (see
+                // Resource::allAttributes()). Filling in {id} on the attribute itself left
+                // it empty for good after a first call without an id, so a record could no
+                // longer be saved with its own unique value. Appending the sibling scope
+                // below would likewise pile up on every call.
+                $validate = $attribute->validate;
+
                 // Replace placeholders
                 foreach ($replace as $old => $new) {
-                    foreach ($attribute->validate as $key => $value) {
+                    foreach ($validate as $key => $value) {
                         if (! is_object($value)) {
-                            $attribute->validate[$key] = str_replace($old, $new ?: '', $value);
+                            $validate[$key] = str_replace($old, $new ?: '', $value);
                         }
                     }
                 }
-
-                // Work on a copy from here: appending the sibling scope is not idempotent the
-                // way the placeholder replacement above is, and $attribute->validate would
-                // collect a second scope on the next rules() call.
-                $validate = $attribute->validate;
 
                 // date() and datetime() add the date rule, which fails on null: an empty
                 // date field that was never required could not be saved. Required still

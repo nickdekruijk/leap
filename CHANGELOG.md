@@ -5,6 +5,16 @@ All notable changes to `nickdekruijk/leap` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.27.1] - 2026-12-09
+
+### Fixed
+
+- **A record saves with its own unique value again.** Since 1.27.0 a resource's
+  attributes are shared for the request, and the editor's `rules()` filled in the
+  `{id}` of a unique rule on the attribute itself. A first call without an id left the
+  rule empty for good, so the record no longer counted as itself: saving a page failed
+  with "The Slug has already been taken". The placeholders are now filled in on a copy.
+
 ## [1.27.0] - 2026-12-09
 
 ### Fixed
