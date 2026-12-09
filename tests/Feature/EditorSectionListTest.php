@@ -767,18 +767,19 @@ class EditorSectionListTest extends TestCase
         $this->app['config']->set('leap.default_modules', [Dashboard::class, SectionModalResource::class, FileManager::class]);
         Leap::context()->setModule(SectionModalResource::class);
         Leap::context()->setPermissions([SectionModalResource::class => ['read' => true, 'create' => true, 'update' => true, 'delete' => true]]);
-        $editor = new Editor;
 
+        // A fresh editor per case: the module's attributes are built once per request,
+        // and each case here stands for a request of its own.
         config(['leap.sections.modal' => false]);
         SectionModalResource::$modal = true;
-        $this->assertTrue($editor->sectionsInModal('sections'));
+        $this->assertTrue((new Editor)->sectionsInModal('sections'));
 
         config(['leap.sections.modal' => true]);
         SectionModalResource::$modal = false;
-        $this->assertFalse($editor->sectionsInModal('sections'));
+        $this->assertFalse((new Editor)->sectionsInModal('sections'));
 
         SectionModalResource::$modal = true;
-        $this->assertFalse($editor->sectionsInModal('title'));
+        $this->assertFalse((new Editor)->sectionsInModal('title'));
     }
 
     // ---- Found in review ----------------------------------------------------------------

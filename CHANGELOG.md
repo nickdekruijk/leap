@@ -5,10 +5,24 @@ All notable changes to `nickdekruijk/leap` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.27.0] - 2026-12-09
 
 ### Fixed
 
+- **A user who logged in or uploaded a file can be deleted.** The `leap_logs` and
+  `leap_media` tables pointed at the user with a foreign key that had no rule for a
+  deleted user, so MySQL refused the delete with "Cannot delete or update a parent
+  row". A new migration recreates both keys with `ON DELETE SET NULL`: the log entries
+  and files stay and lose only who made them. The key is added without foreign key
+  checks, so MySQL does not copy and lock a large log table to validate it.
+- **The log of a delete names the record.** Next to the id, the context now holds the
+  title the index shows, so a deleted record (or user) can still be identified.
+- **A resource builds its attributes once per request.** `allAttributes()` called
+  `attributes()` again every time, some fifty times for one render of the index, so a
+  resource that fills a select from the database there (`Tag::all()` for a tag filter)
+  ran that query fifty times on every click in the panel. The list is now kept for the
+  rest of the request, and the editor reads its module's attributes the same way. A
+  new request still starts from a fresh `attributes()`.
 - **The passkey routes get the address check once.** `RestrictIp` was added to
   `passkeys.middleware` on every boot, so after `config:cache` it stood in the list
   twice. Harmless, as Laravel removes the duplicate, but the config no longer matched.

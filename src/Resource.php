@@ -412,7 +412,7 @@ class Resource extends Module
     public function validationAttributes(): array
     {
         $attributes = [];
-        foreach ($this->attributes() as $attribute) {
+        foreach ($this->allAttributes() as $attribute) {
             $attributes['data.'.$attribute->name] = $attribute->label;
         }
 
@@ -832,17 +832,23 @@ class Resource extends Module
     }
 
     /**
+     * The attributes() of this request, built once. A render asks for them dozens of
+     * times, and a resource that fills a select from the database in attributes()
+     * would run that query every time. Private, so Livewire does not keep it between
+     * requests: every request starts from a fresh attributes().
+     */
+    private ?Collection $attributesCache = null;
+
+    /**
      * Return all editable model attributes
      *
      * @param  bool  $index  Only return index attributes
      */
     public function allAttributes(bool $index = false): Collection
     {
-        if ($index) {
-            return collect($this->attributes())->where('index')->sortBy('index');
-        } else {
-            return collect($this->attributes());
-        }
+        $attributes = $this->attributesCache ??= collect($this->attributes());
+
+        return $index ? $attributes->where('index')->sortBy('index') : $attributes;
     }
 
     /**

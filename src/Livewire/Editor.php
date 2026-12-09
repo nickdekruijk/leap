@@ -546,7 +546,7 @@ class Editor extends Component
     public function attributes(): Collection
     {
         // Get the attributes from the parent module
-        $parentAttributes = $this->parentModule()->attributes();
+        $parentAttributes = $this->parentModule()->allAttributes();
 
         // Filter out the indexOnly attributes
         $attributes = collect($parentAttributes)->where('indexOnly', false);
@@ -2389,8 +2389,11 @@ class Editor extends Component
     {
         Leap::validatePermission('delete');
         $model = $this->getModel($this->editing);
-        $this->dispatch('toast', $model[$this->parentModule()->indexAttributes()->first()->name].' ('.$model->getKey().') '.__('leap::resource.deleted'))->to(Toasts::class);
-        $this->log('delete', ['id' => $this->editing]);
+        $title = $model[$this->parentModule()->indexAttributes()->first()->name];
+        $this->dispatch('toast', $title.' ('.$model->getKey().') '.__('leap::resource.deleted'))->to(Toasts::class);
+        // The title goes along: once the record is gone, the id alone says nothing,
+        // and a deleted user's own log entries no longer point at them either.
+        $this->log('delete', ['id' => $this->editing, 'title' => $title]);
         $model->delete();
         $this->editing = null;
         $this->dispatch('updateIndex');
