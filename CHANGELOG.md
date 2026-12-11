@@ -5,6 +5,15 @@ All notable changes to `nickdekruijk/leap` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.27.2] - 2026-12-11
+
+### Fixed
+
+- **A `json()` field shows its content in the editor again.** The editor took every array
+  for a translatable value, looked up the active locale in it and found nothing, so a
+  stored form opened as an empty field. Broken since 0.9.0. Nothing was lost: the content
+  stayed in the database, in the CSV download and through a save of the record.
+
 ## [1.27.1] - 2026-12-09
 
 ### Fixed

@@ -94,7 +94,8 @@
             <fieldset class="leap-fieldset">
                 @foreach ($this->attributes() as $attribute)
                     @if ($attribute->input)
-                        @php($isTranslatable = is_array($data[$attribute->name] ?? null))
+                        {{-- A json field holds an array of its own, which is not a value per locale --}}
+                        @php($isTranslatable = is_array($data[$attribute->name] ?? null) && ($attribute->input !== 'json' || $attribute->translatable))
                         <x-dynamic-component :component="'leap::' . $attribute->input" :attribute="$attribute" :placeholder="$placeholder" :value="$isTranslatable ? ($data[$attribute->name][$activeLocale] ?? null) : ($data[$attribute->name] ?? null)" wire:key="attr-{{ $attribute->name }}{{ $isTranslatable ? '-' . $activeLocale : '' }}" />
                         @if ($attribute->confirmed)
                             <x-dynamic-component :component="'leap::' . $attribute->input" :attribute="$attribute->confirmedAttribute()" :placeholder="$placeholder" />
