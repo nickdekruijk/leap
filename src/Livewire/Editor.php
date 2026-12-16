@@ -2211,33 +2211,56 @@ class Editor extends Component
 
     public function syncMedia(Model $model)
     {
+        $attributes = array_values(array_unique($this->mediaUpdated));
+        if (! $attributes) {
+            return;
+        }
+
+        // The ids come from $data, which the browser can set: only media that exist
+        // are attached, in the order given. That covers the fields of sections too,
+        // which choiceRules() does not reach ({field}.{index}.{name}).
+        $ids = [];
+        foreach ($attributes as $attribute) {
+            $ids[] = is_array($this->data[$attribute] ?? null) ? array_values(array_filter($this->data[$attribute], 'is_numeric')) : [];
+        }
+        // One lookup for every field, not one per field: a copy flags them all
+        $wanted = array_values(array_unique(array_map('intval', array_merge(...$ids))));
+        $existing = $wanted ? array_flip(array_map('intval', Media::whereIn('id', $wanted)->pluck('id')->all())) : [];
+
         // The timestamps create() would set, once for every row of this save
-        $now = (new Mediable)->freshTimestampString();
+        $mediable = new Mediable;
+        $now = $mediable->freshTimestampString();
 
-        foreach ($this->mediaUpdated as $attribute) {
-            Mediable::where('mediable_type', $model::class)->where('mediable_id', $model->getKey())->where('mediable_attribute', $attribute)->delete();
-
-            // The ids come from $data, which the browser can set: only media that exist
-            // are attached, in the order given. That covers the fields of sections too,
-            // which choiceRules() does not reach ({field}.{index}.{name}).
-            $ids = is_array($this->data[$attribute] ?? null) ? array_values(array_filter($this->data[$attribute], 'is_numeric')) : [];
-            $existing = $ids ? array_map('intval', Media::whereIn('id', $ids)->pluck('id')->all()) : [];
-            $ids = array_values(array_filter($ids, fn ($id) => in_array((int) $id, $existing, true)));
-
-            // One insert per attribute, not one per file: a gallery of 19 photos was 19
-            // queries. Mediable has no events, so skipping create() loses nothing.
-            if ($ids) {
-                Mediable::insert(array_map(fn ($media_id, $sort) => [
-                    'media_id' => (int) $media_id,
-                    'mediable_type' => $model::class,
-                    'mediable_id' => $model->getKey(),
-                    'mediable_attribute' => $attribute,
-                    'sort' => $sort,
-                    'created_at' => $now,
-                    'updated_at' => $now,
-                ], $ids, array_keys($ids)));
+        $rows = [];
+        foreach ($attributes as $index => $attribute) {
+            $sort = 0;
+            foreach ($ids[$index] as $media_id) {
+                if (isset($existing[(int) $media_id])) {
+                    $rows[] = [
+                        'media_id' => (int) $media_id,
+                        'mediable_type' => $model::class,
+                        'mediable_id' => $model->getKey(),
+                        'mediable_attribute' => $attribute,
+                        'sort' => $sort++,
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ];
+                }
             }
         }
+
+        // One delete and one insert for all fields, not a query per file: a gallery of 19
+        // photos was 19 inserts. Mediable has no events, so skipping create() loses
+        // nothing. Together, so a failure halfway does not leave a field without media.
+        // In blocks, so a copy of a long page stays under the placeholder limit.
+        $mediable->getConnection()->transaction(function () use ($model, $attributes, $rows) {
+            Mediable::where('mediable_type', $model::class)->where('mediable_id', $model->getKey())->whereIn('mediable_attribute', $attributes)->delete();
+
+            foreach (array_chunk($rows, 1000) as $chunk) {
+                Mediable::insert($chunk);
+            }
+        });
+
         $this->mediaUpdated = [];
     }
 

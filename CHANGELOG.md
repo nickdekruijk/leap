@@ -5,6 +5,16 @@ All notable changes to `nickdekruijk/leap` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- **Saving or copying a record syncs its media in three queries.** After 1.27.3
+  `syncMedia()` still deleted and looked up per field, so a copy of a page with twenty
+  image sections ran twenty deletes and twenty lookups. It now runs one lookup, one
+  delete and one insert for all fields together, in a transaction, so a failure halfway
+  no longer leaves a field without its media.
+
 ## [1.27.3] - 2026-12-16
 
 ### Fixed
