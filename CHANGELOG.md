@@ -14,6 +14,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   image sections ran twenty deletes and twenty lookups. It now runs one lookup, one
   delete and one insert for all fields together, in a transaction, so a failure halfway
   no longer leaves a field without its media.
+- **A long app name no longer pushes the login screen out of its box.** The logo kept
+  `config('app.name')` on one line, so a name like "Associate Degree (AD) Electronic
+  Music" made the header and the fields wider than the dialog. On the login, password
+  and 2FA screens the name now wraps next to the logo. A name that fits looks as before.
 
 ## [1.27.3] - 2026-12-16
 

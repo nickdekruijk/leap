@@ -1343,6 +1343,31 @@ BODY:not(.sorting) .leap-files LI {
         &:has(.login-image) {
             width: 760px;
         }
+        /* A flex item is as wide as its content by default, so a long app name
+           would push the logo and the form out of the dialog. */
+        > DIV {
+            min-width: 0;
+        }
+    }
+
+    /* A long app name wraps here instead of staying on one line as in the nav. */
+    .leap-logo {
+        white-space: normal;
+        overflow-wrap: anywhere;
+        line-height: 1.25;
+
+        A {
+            display: flex;
+            align-items: center;
+            min-height: var(--logo-height);
+            padding-block: .3em;
+        }
+
+        .svg {
+            float: none;
+            flex: 0 0 50px;
+            margin-top: 0;
+        }
     }
 
     .leap-error {
