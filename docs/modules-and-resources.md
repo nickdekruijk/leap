@@ -192,7 +192,8 @@ driver is too small for it; `file`, `database` and `redis` are fine.
 
 Each module is subject to the current user's role permissions (`read`, `create`,
 `update`, `delete`). A user without `read` permission does not see the module and
-gets a 404 — see [permissions-and-auth.md](permissions-and-auth.md).
+gets a 404, see [permissions-and-auth.md](permissions-and-auth.md). Set
+`protected $full_access_only = true;` for a module only roles with full access may use.
 
 ## Request-scoped context
 

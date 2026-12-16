@@ -3,6 +3,18 @@
 Release by release, newest first. See [CHANGELOG.md](../CHANGELOG.md) for the full list;
 these are the practical notes.
 
+## 1.28, a backup module to switch on
+
+Nothing to do after `composer update`. The migrations add an empty `leap_backups`
+table; nothing else changes until the module is switched on.
+
+- **The backup module is off by default.** Set `LEAP_BACKUP=true` to let a role with full
+  access make and download an archive of the database and the files. It needs a running
+  queue worker, and `mysqldump` on a MySQL or MariaDB site. See [backup.md](backup.md).
+- **Modules can be for full access only.** `protected $full_access_only = true;` on a
+  module leaves it out of the permission list of Roles and opens it only for a role with
+  `all_permissions`. Nothing changes for an existing module.
+
 ## 1.25, the panel checks what the browser sends
 
 Nothing to do after `composer update` for most sites. A pentest found places where the

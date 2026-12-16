@@ -90,6 +90,7 @@ admin-editable footer, per-page SEO and a sitemap. See
 - [Images](docs/images.md)
 - [Multilingual content](docs/multilingual.md)
 - [Redirects](docs/redirects.md)
+- [Backup](docs/backup.md)
 - [AI features](docs/ai.md)
 - [Frontend template](docs/template.md)
 - [Permissions & authentication](docs/permissions-and-auth.md)

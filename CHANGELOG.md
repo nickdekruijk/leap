@@ -5,7 +5,24 @@ All notable changes to `nickdekruijk/leap` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.28.0] - 2026-12-16
+
+### Added
+
+- **A backup module, off by default.** With `LEAP_BACKUP=true` a role with full access
+  makes an archive of the database, the files of the filemanager disk, or both, and
+  downloads it. The archive is made by a queued job and shows its progress while it
+  runs. It can have an AES-256 password, which is never stored. There is one archive at
+  a time: a new one replaces the previous one after a confirmation. It stays 24 hours on
+  the server at most and is then deleted by a cleanup Leap schedules itself. MySQL and MariaDB are
+  dumped with `mysqldump` without the password on the command line, SQLite is copied,
+  and tables like sessions and cache keep their structure only. Hidden files, `.env`
+  included, and the resized images never go in. The module refuses when the queue runs
+  on sync, when no worker was seen, when another archive is being made, or when less
+  than `min_free_mb` (1 GB) would stay free on the disk. Making, downloading and deleting are logged. See `docs/backup.md`.
+- **A module can be for full access only.** `protected $full_access_only = true;` leaves
+  it out of the permission list of Roles and opens it only for a role with full access,
+  whatever else a role was given. The backup module uses it.
 
 ### Fixed
 

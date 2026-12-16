@@ -475,6 +475,83 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | backup
+    |--------------------------------------------------------------------------
+    | A module where a user with full access makes an archive of the site and
+    | downloads it: the database, the files of the filemanager disk, or both,
+    | optionally with an AES-256 password on the zip. Off by default. Switched
+    | on, it appears in the navigation for roles with full access only; it is
+    | not in the permission list of Roles, so no other role can be given it.
+    |
+    | The archive is made by a queued job, because a site with a few hundred
+    | megabytes of photos takes longer than a web request is allowed to. The
+    | module refuses when the queue runs on the sync driver, or when no worker
+    | has been seen on it in the last few minutes ('check_worker'). Workers
+    | report themselves through the cache, so a worker that was started before
+    | Leap was updated is only seen after it restarts, which a deploy does.
+    |
+    | An archive stays 'retention_hours' on the server and is then deleted. Leap
+    | registers an hourly task for that in the scheduler, and the module cleans
+    | up whenever it is opened, so a site without a scheduler is covered too.
+    | Downloading an archive past its time is refused either way.
+    |
+    | 'disk' and 'path' say where the archives are written. The disk must be a
+    | local one that is not public: the default is storage/app/private/backups.
+    |
+    | 'files.disk' is the disk whose files go in, null for the filemanager disk.
+    | 'files.folders' limits it to some folders on it; null takes everything.
+    | Hidden files (a name starting with a dot, .env included) never go in, nor
+    | do the resized images of leap.images, which Leap makes again on request.
+    |
+    | 'database.structure_only' lists the tables whose rows are left out: their
+    | structure is in the dump, their content is not worth restoring. MySQL and
+    | MariaDB are dumped with 'database.mysqldump', SQLite is copied. Any other
+    | driver is not offered.
+    |
+    | There is one archive at a time: making a new one deletes the previous one,
+    | after the user confirms it. The server is not the place to keep a series of
+    | them, the download is.
+    |
+    | 'min_free_mb' is what has to stay free on the disk after the archive is
+    | written, so a backup never fills the disk the site itself writes to. The
+    | module refuses when there is less, counting the archive it would replace.
+    |
+    | 'timeout' is the number of seconds the job may run. It counts instead of
+    | the worker's own --timeout.
+    |
+    */
+    'backup' => [
+        'enabled' => env('LEAP_BACKUP', false),
+        'retention_hours' => 24,
+        'disk' => 'local',
+        'path' => 'backups',
+        'timeout' => 3600,
+        'min_free_mb' => 1024, // Free space to leave on the disk after the archive, in MB
+        'files' => [
+            'disk' => null, // null = leap.filemanager.disk
+            'folders' => null, // null = all folders, or a list like ['media', 'downloads']
+        ],
+        'database' => [
+            'connection' => null, // null = the default connection
+            'mysqldump' => 'mysqldump', // The binary, or a full path to it
+            'structure_only' => [
+                'cache',
+                'cache_locks',
+                'failed_jobs',
+                'job_batches',
+                'jobs',
+                'sessions',
+            ],
+        ],
+        'queue' => [
+            'connection' => null, // null = the default queue connection
+            'queue' => null, // null = the default queue of that connection
+            'check_worker' => true, // Refuse when no worker was seen on that queue in the last minutes
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | images
     |--------------------------------------------------------------------------
     |

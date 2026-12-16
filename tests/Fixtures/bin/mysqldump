@@ -1,0 +1,27 @@
+#!/usr/bin/env php
+<?php
+
+// Stands in for mysqldump in BackupMysqlDumpTest: notes how it was called and what
+// the option file looked like while it ran, and prints a line of "dump".
+
+if (in_array('--version', $argv, true)) {
+    echo "mysqldump  Ver fake\n";
+    exit(0);
+}
+
+$defaults = null;
+foreach ($argv as $argument) {
+    if (str_starts_with($argument, '--defaults-extra-file=')) {
+        $defaults = substr($argument, strlen('--defaults-extra-file='));
+    }
+}
+
+$log = getenv('LEAP_FAKE_MYSQLDUMP_LOG') ?: __DIR__.'/mysqldump.log';
+file_put_contents($log, json_encode([
+    'argv' => array_slice($argv, 1),
+    'perms' => $defaults ? substr(sprintf('%o', fileperms($defaults)), -3) : null,
+    'defaults' => $defaults ? file_get_contents($defaults) : null,
+    'defaults_path' => $defaults,
+])."\n", FILE_APPEND);
+
+echo in_array('--no-data', $argv, true) ? "-- structure only\n" : "-- data\n";

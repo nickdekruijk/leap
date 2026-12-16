@@ -22,6 +22,11 @@ panel. Each role grants per-module `read` / `create` / `update` / `delete`, or
 ability is granted when any accepted role grants it. A user without `read` on a module
 does not see it and receives a 404 (so the module's existence stays hidden).
 
+A module can be for full access only (`protected $full_access_only = true;`). Only a
+role with `all_permissions` on `all_modules` opens it, it is not in the permission list
+of Roles, and a permission a role holds for it anyway does not count. The
+[backup module](backup.md) is one.
+
 The resolved permission map and role name for the current request are available via
 `Leap::context()->permissionsFor($module)` and `Leap::context()->roleName()`.
 

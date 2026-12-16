@@ -6,6 +6,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Collection;
 use NickDeKruijk\Leap\Leap;
+use NickDeKruijk\Leap\Livewire\Backup;
 use NickDeKruijk\Leap\Module;
 use NickDeKruijk\Leap\Navigation\Logout;
 
@@ -29,6 +30,16 @@ class ModuleController extends Controller
         foreach (config('leap.default_modules') as $module) {
             $module = is_string($module) ? new $module : $module;
             $modules[$module->getSlug() ?: '#'.$slugless++] = $module;
+        }
+
+        // The backup module follows its own switch rather than default_modules: a
+        // published config replaces that list whole, so a module added to it later
+        // would never reach a site that has one. Switched off it is gone, also when a
+        // project put it in default_modules itself.
+        $modules = array_filter($modules, fn ($module): bool => ! $module instanceof Backup);
+        if (config('leap.backup.enabled')) {
+            $backup = new Backup;
+            $modules[$backup->getSlug()] = $backup;
         }
 
         // Find all modules in app/Leap directory

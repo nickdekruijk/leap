@@ -378,6 +378,10 @@ class Leap
 
         // Then add the sections for each module with their permissions as switches
         foreach (ModuleController::getAllModules() as $module) {
+            // Not a choice to give: only full access opens such a module.
+            if (method_exists($module, 'requiresFullAccess') && $module->requiresFullAccess()) {
+                continue;
+            }
             $attributes = [];
             foreach ($module->getDefaultPermissions() as $permission => $default) {
                 $attributes[] = Attribute::make($permission)->switch()->default($default)->label(__('leap::auth.'.$permission));

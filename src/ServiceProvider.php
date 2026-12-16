@@ -5,12 +5,14 @@ namespace NickDeKruijk\Leap;
 use Closure;
 use Composer\InstalledVersions;
 use Illuminate\Console\Events\CommandFinished;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Contracts\Foundation\CachesConfiguration;
 use Illuminate\Contracts\Http\Kernel as HttpKernelContract;
 use Illuminate\Foundation\Http\Kernel as HttpKernel;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Queue\Events\Looping;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
@@ -20,6 +22,8 @@ use Laravel\Passkeys\Events\PasskeyVerified;
 use Laravel\Passkeys\Passkeys;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
+use NickDeKruijk\Leap\Classes\BackupArchive;
+use NickDeKruijk\Leap\Classes\BackupQueue;
 use NickDeKruijk\Leap\Classes\ImageResizer;
 use NickDeKruijk\Leap\Classes\ImageUrl;
 use NickDeKruijk\Leap\Classes\NotFoundLog;
@@ -167,6 +171,8 @@ class ServiceProvider extends \Illuminate\Support\ServiceProvider
             $this->loadMigrationsFrom(__DIR__.'/../migrations');
         }
 
+        $this->registerBackup();
+
         if (config('leap.auth_passkeys.enabled')) {
             // Configure laravel/passkeys to log in on the same guard and user
             // model leap uses. Read here (boot, not register) so this sees
@@ -313,6 +319,28 @@ class ServiceProvider extends \Illuminate\Support\ServiceProvider
 
                 return null;
             });
+        });
+    }
+
+    /**
+     * The parts of the backup module that live outside the panel, only when it is on:
+     * the note a queue worker leaves so the module knows one is listening, and the
+     * hourly cleanup of archives past their time. A site that leaves the module off
+     * gets neither, not even a line in schedule:list.
+     */
+    protected function registerBackup(): void
+    {
+        if (! config('leap.backup.enabled')) {
+            return;
+        }
+
+        Event::listen(Looping::class, [BackupQueue::class, 'heartbeat']);
+
+        $this->callAfterResolving(Schedule::class, function (Schedule $schedule): void {
+            $schedule->call(fn () => BackupArchive::make()->prune())
+                ->hourly()
+                ->name('leap:backups-prune')
+                ->withoutOverlapping();
         });
     }
 

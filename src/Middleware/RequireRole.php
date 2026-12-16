@@ -36,7 +36,15 @@ class RequireRole
         $permissions = [];
         foreach ($roles as $role) {
             $permissions_collection = collect($role->permissions);
+            $fullAccess = ($permissions_collection->where('_name', 'all_modules')->first()['all_permissions'] ?? false) === true;
             foreach ($modules as $module) {
+                // Full access or nothing: a permission a role holds for this module
+                // itself, or its defaults, do not open it.
+                if (method_exists($module, 'requiresFullAccess') && $module->requiresFullAccess()) {
+                    $permissions[$module::class]['all_permissions'] = ($permissions[$module::class]['all_permissions'] ?? false) || $fullAccess;
+
+                    continue;
+                }
                 $granted = $permissions_collection->where('_name', $module::class)->first()
                     ?? $permissions_collection->where('_name', 'all_modules')->first()
                     ?? $module->getDefaultPermissions();

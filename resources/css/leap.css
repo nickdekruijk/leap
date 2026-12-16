@@ -849,6 +849,82 @@ BODY:not(.sorting) .leap-index-table .leap-index-row:hover {
         }
     }
 
+    .leap-backup-note {
+        color: rgb(0 0 0 / .5);
+        margin: calc(var(--spacing) / 4) 0;
+    }
+
+    /* A fieldset does not shrink below its content by default, so the table of
+       archives would run under the nav on a phone instead of scrolling. */
+    .leap-backup .leap-fieldset {
+        min-width: 0;
+    }
+
+    .leap-backup-scroll {
+        overflow-x: auto;
+    }
+
+    .leap-backup-table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: calc(var(--spacing) / 2);
+
+        TH {
+            text-align: left;
+            font-weight: 500;
+            color: rgb(0 0 0 / .5);
+        }
+
+        TD:first-child {
+            white-space: nowrap;
+        }
+
+        TH,
+        TD {
+            padding: calc(var(--spacing) / 4) calc(var(--spacing) / 2) calc(var(--spacing) / 4) 0;
+            border-bottom: 1px solid var(--leap-tint-dark);
+            vertical-align: middle;
+        }
+
+        .leap-backup-actions {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: flex-end;
+            gap: calc(var(--spacing) / 3);
+
+            .leap-error {
+                float: none;
+                margin: 0;
+            }
+
+            .leap-backup-busy {
+                display: flex;
+                align-items: center;
+                gap: calc(var(--spacing) / 3);
+                color: rgb(0 0 0 / .5);
+            }
+
+            .leap-backup-progress {
+                width: 8em;
+                accent-color: var(--leap-header-background-buttons);
+            }
+
+            .leap-backup-note {
+                flex-basis: 100%;
+                text-align: right;
+                margin: 0;
+            }
+
+            /* The table sits on a light background, so .leap-button needs a solid
+               bg via token swap, as in .leap-passkeys above. */
+            .leap-button {
+                --leap-button-bg: var(--leap-header-background-buttons);
+                --leap-button-bg-hover: var(--leap-button-hover-background);
+            }
+        }
+    }
+
     .leap-buttons {
         background-color: var(--leap-header-background-buttons);
         height: var(--nav-item-height);

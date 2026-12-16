@@ -5,6 +5,7 @@ use NickDeKruijk\Leap\Controllers\LogoutController;
 use NickDeKruijk\Leap\Controllers\ModuleController;
 use NickDeKruijk\Leap\Controllers\PreviewController;
 use NickDeKruijk\Leap\Livewire\Auth2FA as LivewireAuth2FA;
+use NickDeKruijk\Leap\Livewire\Backup;
 use NickDeKruijk\Leap\Livewire\FileManager;
 use NickDeKruijk\Leap\Livewire\ForgotPassword;
 use NickDeKruijk\Leap\Livewire\Login;
@@ -56,6 +57,9 @@ Route::middleware(['web', RestrictIp::class])->prefix(config('leap.route_prefix'
                 if ($module::class === FileManager::class) {
                     // Filemanager download/preview route
                     Route::get($module->getSlug().'/download/{name}', [FileManager::class, 'download'])->name('leap.module.'.$module->getSlug().'.download')->where('name', '(.*)');
+                }
+                if ($module::class === Backup::class) {
+                    Route::get($module->getSlug().'/download/{backup}', [Backup::class, 'download'])->name('leap.module.'.$module->getSlug().'.download')->whereNumber('backup');
                 }
             }
         }

@@ -26,7 +26,8 @@
 	},
 	"suggest": {
 		"nickdekruijk/leap-template": "Frontend website template scaffolding (leap:template, leap:content) — install with composer require --dev",
-		"symfony/html-sanitizer": "Filter rich text on the server when it is saved (leap.tinymce.sanitize, leap:sanitize); needs PHP 8.4"
+		"symfony/html-sanitizer": "Filter rich text on the server when it is saved (leap.tinymce.sanitize, leap:sanitize); needs PHP 8.4",
+		"ext-zip": "The backup module (leap.backup), with AES in libzip for a password on the archive"
 	},
 	"autoload": {
 		"psr-4": {

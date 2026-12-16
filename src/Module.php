@@ -30,6 +30,23 @@ class Module extends Component
     ];
 
     /**
+     * Only for roles with full access (all modules, all permissions). Such a module is
+     * left out of the permission list of Roles, and a permission a role has for it
+     * anyway does not count: only full access opens it.
+     *
+     * @var bool
+     */
+    protected $full_access_only = false;
+
+    /**
+     * Whether only roles with full access may use this module.
+     */
+    public function requiresFullAccess(): bool
+    {
+        return (bool) $this->full_access_only;
+    }
+
+    /**
      * Return the default_permissions for this module.
      */
     public function getDefaultPermissions(): array
