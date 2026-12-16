@@ -23,8 +23,9 @@
                         <p class="leap-backup-note">{{ $reason }}</p>
                     @endforeach
                     @if ($supportsPassword)
-                        <x-leap::input id="leap-backup-password" wire:model="password" name="password" type="password" label="{{ __('leap::backup.password') }}" autocomplete="new-password" />
-                        <p class="leap-backup-note">@lang('leap::backup.password_warning')</p>
+                        <x-leap::input id="leap-backup-password" wire:model="password" name="password" type="password" label="{{ __($passwordRequired ? 'leap::backup.password_required_label' : 'leap::backup.password') }}" autocomplete="new-password" />
+                        <p class="leap-backup-note">{{ $passwordRequirements }}</p>
+                        <p class="leap-backup-note">{{ __($passwordRequired ? 'leap::backup.password_warning_required' : 'leap::backup.password_warning') }}</p>
                     @endif
                     <div class="leap-fieldset-buttons">
                         <x-leap::button type="submit" svg-icon="fas-box-archive" label="leap::backup.create" class="primary"

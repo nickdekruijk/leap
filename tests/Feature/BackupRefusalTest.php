@@ -22,6 +22,9 @@ class BackupRefusalTest extends BackupTestCase
         parent::setUp();
 
         Queue::fake();
+        // These are about the queue and the disk, not the password policy, which
+        // BackupPasswordPolicyTest covers.
+        config(['leap.backup.password.required' => false]);
         FakeBackupArchive::reset();
         $this->app->bind(BackupArchive::class, FakeBackupArchive::class);
         $this->actAsSuperuser();

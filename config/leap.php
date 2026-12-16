@@ -517,6 +517,15 @@ return [
     | written, so a backup never fills the disk the site itself writes to. The
     | module refuses when there is less, counting the archive it would replace.
     |
+    | 'password' is the policy for the password on the archive, safe by default:
+    | one is required, of at least 12 characters with an upper and a lower case
+    | letter, a number and a symbol. Each part can be switched off, and with
+    | 'required' off (LEAP_BACKUP_REQUIRE_PASSWORD=false) a password is optional,
+    | but one that is entered still has to meet the rest. Whether it is a known
+    | leaked password is not checked: that would send part of its hash to an
+    | outside service. Plain options rather than a rule object, which would
+    | break config:cache.
+    |
     | 'timeout' is the number of seconds the job may run. It counts instead of
     | the worker's own --timeout.
     |
@@ -528,6 +537,14 @@ return [
         'path' => 'backups',
         'timeout' => 3600,
         'min_free_mb' => 1024, // Free space to leave on the disk after the archive, in MB
+        'password' => [
+            'required' => env('LEAP_BACKUP_REQUIRE_PASSWORD', true),
+            'min' => 12, // Characters at least
+            'letters' => true, // At least one letter
+            'mixed_case' => true, // At least one upper and one lower case letter
+            'numbers' => true, // At least one number
+            'symbols' => true, // At least one symbol
+        ],
         'files' => [
             'disk' => null, // null = leap.filemanager.disk
             'folders' => null, // null = all folders, or a list like ['media', 'downloads']

@@ -71,9 +71,21 @@ encrypted values in the database can not be read.
 
 ## The password
 
-Optional. With one, every entry in the zip is encrypted with AES-256. The password is
-not stored: it goes to the job encrypted in the cache, the job takes it out when it
-starts, and it is never in the job payload, the database or the log. Lost is lost.
+Required, and a strong one, by default: at least 12 characters, with an upper case
+letter, a lower case letter, a number and a symbol. The field says so. An archive holds
+every user and every form entry of the site, and once downloaded it ends up on a laptop
+or a USB stick: a lost copy should be unreadable.
+
+Every entry in the zip is encrypted with AES-256. The password is not stored: it goes to
+the job encrypted in the cache, the job takes it out when it starts, and it is never in
+the job payload, the database or the log. Lost is lost.
+
+Each part of the policy can be lowered in `leap.backup.password`. With
+`LEAP_BACKUP_REQUIRE_PASSWORD=false` a password is optional, but one that is entered
+still has to meet the other rules: a weak password only looks safe. Whether it is a
+known leaked password is not checked, because that would send part of its hash to an
+outside service. A server whose zip extension can not encrypt offers no backup at all
+while a password is required.
 
 AES zips open in 7-Zip, Keka and The Unarchiver. The `unzip` that comes with most
 systems can not open them.
@@ -123,6 +135,14 @@ Making, downloading and deleting an archive are written to the Leap log.
     'path' => 'backups', // storage/app/private/backups on the default local disk
     'timeout' => 3600,
     'min_free_mb' => 1024, // Free space to leave on the disk after the archive
+    'password' => [
+        'required' => env('LEAP_BACKUP_REQUIRE_PASSWORD', true),
+        'min' => 12,
+        'letters' => true,
+        'mixed_case' => true, // An upper and a lower case letter
+        'numbers' => true,
+        'symbols' => true,
+    ],
     'files' => [
         'disk' => null, // null = leap.filemanager.disk
         'folders' => null, // null = everything, or ['media', 'downloads']

@@ -5,6 +5,24 @@ All notable changes to `nickdekruijk/leap` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.29.0] - 2026-12-16
+
+### Changed
+
+- **A backup needs a strong password, by default.** The archive holds every user and
+  form entry of the site, so a downloaded copy that gets lost should be unreadable. A
+  password is now required, of at least 12 characters with an upper and a lower case
+  letter, a number and a symbol, and the field says so. A password that is entered has
+  to meet the rules even where it is optional. A server that can not encrypt a zip
+  makes no backups while a password is required. See `docs/upgrading.md` to go back to
+  an optional password.
+
+### Added
+
+- **`leap.backup.password`** sets the policy: `required` (`LEAP_BACKUP_REQUIRE_PASSWORD`),
+  `min`, `letters`, `mixed_case`, `numbers` and `symbols`, all on by default. Plain
+  options, so `config:cache` keeps working.
+
 ## [1.28.1] - 2026-12-16
 
 ### Fixed

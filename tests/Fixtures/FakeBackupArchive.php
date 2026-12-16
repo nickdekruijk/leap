@@ -19,11 +19,19 @@ class FakeBackupArchive extends BackupArchive
 
     public static bool $failHalfway = false;
 
+    public static ?bool $supportsPassword = null;
+
     public static function reset(): void
     {
         static::$tables = null;
         static::$free = null;
         static::$failHalfway = false;
+        static::$supportsPassword = null;
+    }
+
+    public function supportsPassword(): bool
+    {
+        return static::$supportsPassword ?? parent::supportsPassword();
     }
 
     protected function tableExists(string $table): bool

@@ -3,6 +3,19 @@
 Release by release, newest first. See [CHANGELOG.md](../CHANGELOG.md) for the full list;
 these are the practical notes.
 
+## 1.29, a backup needs a strong password
+
+Nothing changes on a site with the backup module off.
+
+- **On a site with the module on, an archive now needs a password**, of at least 12
+  characters with an upper and a lower case letter, a number and a symbol. Before, the
+  password was optional and could be anything. To go back to that, set
+  `LEAP_BACKUP_REQUIRE_PASSWORD=false` and lower the rules in `leap.backup.password`
+  (`min`, `letters`, `mixed_case`, `numbers`, `symbols`). A password that is entered
+  has to meet the rules even when it is optional.
+- **A server without AES in its zip extension makes no backups** while a password is
+  required, rather than archives without one.
+
 ## 1.28, a backup module to switch on
 
 Nothing to do after `composer update`. The migrations add an empty `leap_backups`

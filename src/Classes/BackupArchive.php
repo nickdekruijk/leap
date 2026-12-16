@@ -6,11 +6,13 @@ use Composer\InstalledVersions;
 use FilesystemIterator;
 use Generator;
 use Illuminate\Filesystem\FilesystemAdapter;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rules\Password;
 use NickDeKruijk\Leap\Models\Backup;
 use NickDeKruijk\Leap\ServiceProvider;
 use PDO;
@@ -129,7 +131,74 @@ class BackupArchive
             return __('leap::backup.unavailable_disk');
         }
 
+        // Never an archive without a password where one is required, so no archive
+        // at all on a server that can not encrypt one.
+        if ($this->passwordRequired() && ! $this->supportsPassword()) {
+            return __('leap::backup.unavailable_password_required');
+        }
+
         return null;
+    }
+
+    /**
+     * Whether an archive must have a password.
+     */
+    public function passwordRequired(): bool
+    {
+        return (bool) config('leap.backup.password.required', true);
+    }
+
+    /**
+     * The rule a password has to meet, built from leap.backup.password.
+     */
+    public function passwordRule(): Password
+    {
+        $policy = (array) config('leap.backup.password', []);
+        $rule = Password::min(max(1, (int) ($policy['min'] ?? 12)));
+
+        if ($policy['letters'] ?? true) {
+            $rule->letters();
+        }
+        if ($policy['mixed_case'] ?? true) {
+            $rule->mixedCase();
+        }
+        if ($policy['numbers'] ?? true) {
+            $rule->numbers();
+        }
+        if ($policy['symbols'] ?? true) {
+            $rule->symbols();
+        }
+
+        return $rule;
+    }
+
+    /**
+     * The policy as one sentence, for under the field: "At least 12 characters, with
+     * an upper case letter, a lower case letter, a number and a symbol."
+     */
+    public function passwordRequirements(): string
+    {
+        $policy = (array) config('leap.backup.password', []);
+        $parts = [];
+
+        if ($policy['mixed_case'] ?? true) {
+            $parts[] = __('leap::backup.password_needs_upper');
+            $parts[] = __('leap::backup.password_needs_lower');
+        } elseif ($policy['letters'] ?? true) {
+            $parts[] = __('leap::backup.password_needs_letter');
+        }
+        if ($policy['numbers'] ?? true) {
+            $parts[] = __('leap::backup.password_needs_number');
+        }
+        if ($policy['symbols'] ?? true) {
+            $parts[] = __('leap::backup.password_needs_symbol');
+        }
+
+        $min = max(1, (int) ($policy['min'] ?? 12));
+
+        return $parts
+            ? __('leap::backup.password_requirements_with', ['min' => $min, 'parts' => Arr::join($parts, ', ', __('leap::backup.password_and'))])
+            : __('leap::backup.password_requirements', ['min' => $min]);
     }
 
     /**

@@ -4,6 +4,7 @@ namespace NickDeKruijk\Leap\Livewire;
 
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Number;
 use Livewire\Attributes\Locked;
 use NickDeKruijk\Leap\Classes\BackupArchive;
@@ -12,6 +13,7 @@ use NickDeKruijk\Leap\Jobs\CreateBackup;
 use NickDeKruijk\Leap\Leap;
 use NickDeKruijk\Leap\Models\Backup as BackupModel;
 use NickDeKruijk\Leap\Module;
+use NickDeKruijk\Leap\Traits\ToastsValidationErrors;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
@@ -23,6 +25,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 class Backup extends Module
 {
+    use ToastsValidationErrors;
+
     public $icon = 'fas-box-archive';
 
     public $priority = 902;
@@ -58,6 +62,15 @@ class Backup extends Module
     #[Locked]
     public bool $supportsPassword = false;
 
+    #[Locked]
+    public bool $passwordRequired = true;
+
+    /**
+     * The password policy as a sentence, for under the field.
+     */
+    #[Locked]
+    public string $passwordRequirements = '';
+
     public function mount(): void
     {
         $archive = BackupArchive::make();
@@ -65,6 +78,8 @@ class Backup extends Module
 
         $this->unavailable = ['module' => $archive->unavailable(), ...$archive->kinds()];
         $this->supportsPassword = $archive->supportsPassword();
+        $this->passwordRequired = $archive->passwordRequired();
+        $this->passwordRequirements = $archive->passwordRequirements();
 
         // Start on a kind that can be made.
         foreach (['both', 'database', 'files'] as $kind) {
@@ -114,6 +129,30 @@ class Backup extends Module
 
         if ($password !== '' && ! $archive->supportsPassword()) {
             $this->refuse(__('leap::backup.unavailable_password'));
+
+            return;
+        }
+
+        // Always when one is entered, also where a password is optional: a weak one
+        // only looks safe.
+        $validator = Validator::make(
+            ['password' => $password],
+            ['password' => [$archive->passwordRequired() ? 'required' : 'nullable', 'string', $archive->passwordRule()]],
+            [
+                'required' => __('leap::backup.password_missing'),
+                'min' => __('leap::backup.password_too_short'),
+                'password.letters' => __('leap::backup.password_no_letter'),
+                'password.mixed' => __('leap::backup.password_no_mixed_case'),
+                'password.numbers' => __('leap::backup.password_no_number'),
+                'password.symbols' => __('leap::backup.password_no_symbol'),
+            ],
+        );
+
+        if ($validator->fails()) {
+            $this->toastValidationErrors($validator);
+            foreach ($validator->errors()->get('password') as $message) {
+                $this->addError('password', $message);
+            }
 
             return;
         }
