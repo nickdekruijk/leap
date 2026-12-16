@@ -5,6 +5,15 @@ All notable changes to `nickdekruijk/leap` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.27.3] - 2026-12-16
+
+### Fixed
+
+- **Saving a record attaches its media in one query per field.** `syncMedia()` inserted
+  every attached file on its own, so saving a record with 19 photos ran 19 inserts into
+  `leap_mediables`. The rows are now written in one insert per field, with the same
+  order, sort and timestamps as before.
+
 ## [1.27.2] - 2026-12-11
 
 ### Fixed

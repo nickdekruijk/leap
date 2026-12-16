@@ -2211,6 +2211,9 @@ class Editor extends Component
 
     public function syncMedia(Model $model)
     {
+        // The timestamps create() would set, once for every row of this save
+        $now = (new Mediable)->freshTimestampString();
+
         foreach ($this->mediaUpdated as $attribute) {
             Mediable::where('mediable_type', $model::class)->where('mediable_id', $model->getKey())->where('mediable_attribute', $attribute)->delete();
 
@@ -2221,14 +2224,18 @@ class Editor extends Component
             $existing = $ids ? array_map('intval', Media::whereIn('id', $ids)->pluck('id')->all()) : [];
             $ids = array_values(array_filter($ids, fn ($id) => in_array((int) $id, $existing, true)));
 
-            foreach ($ids as $sort => $media_id) {
-                Mediable::create([
-                    'media_id' => $media_id,
+            // One insert per attribute, not one per file: a gallery of 19 photos was 19
+            // queries. Mediable has no events, so skipping create() loses nothing.
+            if ($ids) {
+                Mediable::insert(array_map(fn ($media_id, $sort) => [
+                    'media_id' => (int) $media_id,
                     'mediable_type' => $model::class,
                     'mediable_id' => $model->getKey(),
                     'mediable_attribute' => $attribute,
                     'sort' => $sort,
-                ]);
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ], $ids, array_keys($ids)));
             }
         }
         $this->mediaUpdated = [];
