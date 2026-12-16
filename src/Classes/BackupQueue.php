@@ -2,6 +2,7 @@
 
 namespace NickDeKruijk\Leap\Classes;
 
+use Illuminate\Queue\Events\JobPopping;
 use Illuminate\Queue\Events\Looping;
 use Illuminate\Support\Facades\Cache;
 use Throwable;
@@ -9,11 +10,13 @@ use Throwable;
 /**
  * Whether the queue can make a backup: a real driver, and a worker that listens.
  *
- * A worker says so itself. Every queue worker fires Looping on each pass of its loop,
- * and Leap listens to that while the backup module is on and notes in the cache which
- * connection and queues it saw a worker on, at most once a minute per process. No
- * note younger than a few minutes means nobody would pick the job up, and the module
- * says so instead of leaving a backup on "busy" forever.
+ * A worker says so itself. A queue:work worker fires Looping on each pass of its loop
+ * and JobPopping each time it looks for a job. queue:listen, which composer dev runs,
+ * starts a queue:work --once for every round: that one never loops and only fires
+ * JobPopping. Leap listens to both while the backup module is on and notes in the
+ * cache which connection and queues it saw a worker on, at most once a minute per
+ * process. No note younger than a few minutes means nobody would pick the job up, and
+ * the module says so instead of leaving a backup on "busy" forever.
  */
 class BackupQueue
 {
@@ -46,9 +49,15 @@ class BackupQueue
     }
 
     /**
-     * The Looping listener.
+     * The note for a worker whose queues are not known: JobPopping carries no queue
+     * on older Laravel 12 releases. It counts for every queue of the connection.
      */
-    public static function heartbeat(Looping $event): void
+    protected const ANY_QUEUE = '*';
+
+    /**
+     * The Looping and JobPopping listener.
+     */
+    public static function heartbeat(Looping|JobPopping $event): void
     {
         $now = now()->getTimestamp();
 
@@ -59,7 +68,9 @@ class BackupQueue
         static::$lastBeat = $now;
 
         try {
-            foreach (explode(',', (string) $event->queue) as $queue) {
+            $queues = $event->queue === null || $event->queue === '' ? [static::ANY_QUEUE] : explode(',', (string) $event->queue);
+
+            foreach ($queues as $queue) {
                 Cache::put(static::key((string) $event->connectionName, trim($queue)), $now, static::HEARTBEAT_SECONDS * 2);
             }
         } catch (Throwable) {
@@ -102,9 +113,15 @@ class BackupQueue
             return null;
         }
 
-        $seen = Cache::get(static::key($connection, static::queue()));
+        // A number, but not always an int: the redis store keeps a number as it is
+        // rather than serialized, and hands it back as a string.
+        $since = now()->getTimestamp() - static::HEARTBEAT_SECONDS;
+        $seen = array_filter(
+            [Cache::get(static::key($connection, static::queue())), Cache::get(static::key($connection, static::ANY_QUEUE))],
+            fn ($value): bool => is_numeric($value) && (int) $value >= $since,
+        );
 
-        if (! is_int($seen) || $seen < now()->getTimestamp() - static::HEARTBEAT_SECONDS) {
+        if (! $seen) {
             return __('leap::backup.queue_no_worker', ['connection' => $connection, 'queue' => static::queue()]);
         }
 

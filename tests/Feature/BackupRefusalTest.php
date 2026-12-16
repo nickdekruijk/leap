@@ -80,6 +80,43 @@ class BackupRefusalTest extends BackupTestCase
         cache()->flush();
     }
 
+    public function test_a_heartbeat_the_cache_hands_back_as_a_string_counts(): void
+    {
+        config(['cache.default' => 'file', 'leap.backup.queue.check_worker' => true]);
+        cache()->flush();
+
+        // How the redis store returns it: a number kept as it is, read back as text.
+        cache()->put('leap.backup.worker.database.default', (string) now()->getTimestamp(), 600);
+
+        $this->assertNull(BackupQueue::refusal());
+
+        cache()->flush();
+    }
+
+    public function test_a_heartbeat_that_is_not_a_number_or_too_old_does_not_count(): void
+    {
+        config(['cache.default' => 'file', 'leap.backup.queue.check_worker' => true]);
+        cache()->flush();
+
+        cache()->put('leap.backup.worker.database.default', 'abc', 600);
+        $this->assertNotNull(BackupQueue::refusal());
+
+        cache()->put('leap.backup.worker.database.default', (string) now()->subMinutes(5)->getTimestamp(), 600);
+        $this->assertNotNull(BackupQueue::refusal());
+
+        cache()->flush();
+    }
+
+    public function test_the_password_field_has_a_fixed_id(): void
+    {
+        Livewire::test(Backup::class)->assertSeeHtml('id="leap-backup-password"');
+    }
+
+    public function test_the_mysqldump_binary_defaults_to_the_one_in_the_path(): void
+    {
+        $this->assertSame('mysqldump', config('leap.backup.database.mysqldump'));
+    }
+
     public function test_a_worker_on_another_queue_does_not_count(): void
     {
         config(['cache.default' => 'file', 'leap.backup.queue.check_worker' => true]);

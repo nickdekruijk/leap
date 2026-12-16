@@ -24,11 +24,15 @@ It needs:
   megabytes of photos take longer than a web request may run. The module refuses when
   the queue runs on `sync`, and when no worker was seen on the queue in the last three
   minutes. A worker reports itself through the cache, so a worker started before the
-  update is only seen after it restarts, which a deploy does.
+  update is only seen after it restarts, which a deploy does. `queue:work`,
+  `queue:listen` (which `composer dev` runs) and Horizon all count.
 - **The zip extension**, with AES support in libzip for a password. Without AES the
   password field is not shown.
 - **`mysqldump`** for MySQL and MariaDB. SQLite is copied without it. Other drivers are
-  not offered, and the screen says so.
+  not offered, and the screen says so. On a Mac with Herd, PHP-FPM often does not find
+  `mysqldump`, because Herd and DBngin keep it outside the PATH it sees. Point
+  `LEAP_BACKUP_MYSQLDUMP` in `.env` at the binary, for example
+  `/Users/Shared/DBngin/mysql/8.4.2/bin/mysqldump`. On Forge it is in the PATH.
 
 ## Who can use it
 
@@ -101,8 +105,9 @@ whose worker went away is marked failed once it has been busy longer than the ti
 
 An archive stays `leap.backup.retention_hours` hours, 24 by default, or until a new one
 replaces it, and is then deleted with its row. Downloading one past its time is refused even before that. Leap
-registers the cleanup in the scheduler every hour (`leap:backups-prune`), and the module
-also cleans up whenever it is opened, so a site without `schedule:run` is covered too.
+registers the cleanup in the scheduler every hour (`leap:backups-prune`), also while the
+site is down for maintenance, and the module also cleans up whenever it is opened, so a
+site without `schedule:run` is covered too.
 Loose files in the backup folder that no row owns are removed once they are past the
 same time.
 
@@ -124,7 +129,7 @@ Making, downloading and deleting an archive are written to the Leap log.
     ],
     'database' => [
         'connection' => null, // null = the default connection
-        'mysqldump' => 'mysqldump', // The binary, or a full path to it
+        'mysqldump' => env('LEAP_BACKUP_MYSQLDUMP', 'mysqldump'), // The binary, or a full path to it
         'structure_only' => ['cache', 'cache_locks', 'failed_jobs', 'job_batches', 'jobs', 'sessions'],
     ],
     'queue' => [

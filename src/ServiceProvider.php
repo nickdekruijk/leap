@@ -12,6 +12,7 @@ use Illuminate\Contracts\Http\Kernel as HttpKernelContract;
 use Illuminate\Foundation\Http\Kernel as HttpKernel;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Queue\Events\JobPopping;
 use Illuminate\Queue\Events\Looping;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
@@ -334,13 +335,19 @@ class ServiceProvider extends \Illuminate\Support\ServiceProvider
             return;
         }
 
-        Event::listen(Looping::class, [BackupQueue::class, 'heartbeat']);
+        // Looping for queue:work, JobPopping for the queue:work --once that queue:listen
+        // starts every round, which never loops.
+        Event::listen([Looping::class, JobPopping::class], [BackupQueue::class, 'heartbeat']);
 
         $this->callAfterResolving(Schedule::class, function (Schedule $schedule): void {
+            // Also while the site is down for maintenance, a preview behind its secret
+            // link for one: an archive holds personal data and must not outlive its
+            // time just because the site is not open yet.
             $schedule->call(fn () => BackupArchive::make()->prune())
                 ->hourly()
                 ->name('leap:backups-prune')
-                ->withoutOverlapping();
+                ->withoutOverlapping()
+                ->evenInMaintenanceMode();
         });
     }
 

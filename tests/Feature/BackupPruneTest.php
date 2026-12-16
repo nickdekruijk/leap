@@ -78,6 +78,24 @@ class BackupPruneTest extends BackupTestCase
         $this->assertSame(Backup::RUNNING, $running->fresh()->status);
     }
 
+    public function test_the_cleanup_is_due_while_the_site_is_down_for_maintenance(): void
+    {
+        $event = collect($this->app->make(Schedule::class)->events())
+            ->first(fn ($event) => $event->description === 'leap:backups-prune');
+
+        $this->travelTo(now()->startOfHour());
+        $this->app->maintenanceMode()->activate(['secret' => 'preview1234']);
+
+        try {
+            $this->assertTrue($this->app->isDownForMaintenance());
+            $this->assertTrue($event->isDue($this->app));
+        } finally {
+            $this->app->maintenanceMode()->deactivate();
+        }
+
+        $this->assertFalse($this->app->isDownForMaintenance());
+    }
+
     public function test_the_scheduler_prunes_every_hour(): void
     {
         $event = collect($this->app->make(Schedule::class)->events())
@@ -85,6 +103,7 @@ class BackupPruneTest extends BackupTestCase
 
         $this->assertNotNull($event);
         $this->assertSame('0 * * * *', $event->expression);
+        $this->assertTrue($event->runsInMaintenanceMode());
 
         $backup = $this->makeBackup('database');
         $this->travel(25)->hours();

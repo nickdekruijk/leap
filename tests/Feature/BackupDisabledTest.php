@@ -3,6 +3,7 @@
 namespace NickDeKruijk\Leap\Tests\Feature;
 
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Queue\Events\JobPopping;
 use Illuminate\Queue\Events\Looping;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
@@ -39,6 +40,7 @@ class BackupDisabledTest extends TestCase
 
         $this->assertCount(0, $events);
         $this->assertFalse(Event::hasListeners(Looping::class));
+        $this->assertFalse(Event::hasListeners(JobPopping::class));
     }
 
     public function test_putting_it_in_default_modules_does_not_switch_it_on(): void

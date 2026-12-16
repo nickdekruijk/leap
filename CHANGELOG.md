@@ -5,6 +5,29 @@ All notable changes to `nickdekruijk/leap` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.28.1] - 2026-12-16
+
+### Fixed
+
+- **The backup module sees a worker on a site with a redis cache.** The redis store
+  hands a number back as a string, and the module only accepted an int, so every redis
+  site was told that no queue worker was running while one was.
+- **The backup module sees a worker started by `queue:listen`.** It runs a
+  `queue:work --once` every round, which never loops, so it never left the note the
+  module looks for. The note is now also written each time a worker looks for a job,
+  which covers `composer dev` too.
+- **Archives are cleaned up while the site is down for maintenance.** The hourly
+  `leap:backups-prune` skipped a site in maintenance mode, a preview behind its secret
+  link for one, so an archive with personal data stayed past its 24 hours until
+  someone opened the module.
+
+### Added
+
+- **`LEAP_BACKUP_MYSQLDUMP`** sets the path to `mysqldump` per machine. On a Mac with
+  Herd and DBngin PHP does not find it on its own; a full path in `.env` solves that
+  without the path reaching the server.
+- **The password field of the backup module has a fixed id**, `leap-backup-password`.
+
 ## [1.28.0] - 2026-12-16
 
 ### Added

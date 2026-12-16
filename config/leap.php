@@ -506,7 +506,8 @@ return [
     | 'database.structure_only' lists the tables whose rows are left out: their
     | structure is in the dump, their content is not worth restoring. MySQL and
     | MariaDB are dumped with 'database.mysqldump', SQLite is copied. Any other
-    | driver is not offered.
+    | driver is not offered. Set LEAP_BACKUP_MYSQLDUMP to a full path where PHP
+    | does not find the binary on its own, as on a Mac with Herd and DBngin.
     |
     | There is one archive at a time: making a new one deletes the previous one,
     | after the user confirms it. The server is not the place to keep a series of
@@ -533,7 +534,7 @@ return [
         ],
         'database' => [
             'connection' => null, // null = the default connection
-            'mysqldump' => 'mysqldump', // The binary, or a full path to it
+            'mysqldump' => env('LEAP_BACKUP_MYSQLDUMP', 'mysqldump'), // The binary, or a full path to it: Herd and DBngin keep it outside the PATH PHP-FPM sees
             'structure_only' => [
                 'cache',
                 'cache_locks',
