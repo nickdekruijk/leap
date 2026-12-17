@@ -61,7 +61,10 @@ class RequireRole
                         ?? [...$allModules, 'all_permissions' => $fullAccess];
                 }
                 foreach ($granted as $ability => $allowed) {
-                    if ($ability === '_name') {
+                    // Not a permission: the module it is about (_name), and what Roles keeps
+                    // about the section itself, its order (_sort) and whether it is folded
+                    // up (_closed).
+                    if (str_starts_with((string) $ability, '_')) {
                         continue;
                     }
                     $permissions[$module::class][$ability] = ($permissions[$module::class][$ability] ?? false) || (bool) $allowed;

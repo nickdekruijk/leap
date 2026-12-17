@@ -242,4 +242,18 @@ class RolePermissionsTest extends TestCase
             $this->assertSame(403, $exception->getStatusCode());
         }
     }
+
+    /**
+     * Roles keeps the order of a section and whether it is folded up in the section itself.
+     */
+    public function test_what_roles_keeps_about_a_section_is_no_permission(): void
+    {
+        $this->permissionsFor([
+            ['_name' => StaticGetResource::class, '_sort' => 1, '_closed' => true, 'read' => true],
+            ['_name' => 'all_modules', '_closed' => true, 'all_permissions' => false],
+        ]);
+
+        $this->assertSame(['read' => true], Leap::context()->permissionsFor(StaticGetResource::class));
+        $this->assertSame(['all_permissions' => false], Leap::context()->permissionsFor(NotFounds::class));
+    }
 }

@@ -5,6 +5,14 @@ All notable changes to `nickdekruijk/leap` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- **What Roles keeps about a section is no permission.** Folding a section up stored
+  `_closed` in it, and its order `_sort`, and both were read as if they were rights of
+  the role. Nothing asked for them, so it changed nothing; the keys are now left out.
+
 ## [1.30.0] - 2026-12-17
 
 ### Changed
