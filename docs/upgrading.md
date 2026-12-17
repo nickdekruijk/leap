@@ -7,6 +7,9 @@ these are the practical notes.
 
 Nothing changes for a role with full access, such as the usual superuser.
 
+- **Make sure there is a role with full access before you update**, and that you have it
+  yourself. Without one nobody can open Users and Roles after the update, and the panel
+  offers no way back. In Roles, switch on full access under All modules.
 - **A module a role does not name is closed.** Before, a role without a section for a
   module got the module's `$default_permissions`, so a module with `'read' => true` in
   its defaults (the filemanager, Not found, and many app modules that only read and
@@ -14,12 +17,20 @@ Nothing changes for a role with full access, such as the usual superuser.
   access after `composer update`, and add a section for every module it should keep.
 - **Users and Roles are for full access only.** A role that could edit users or roles
   could give itself any right. A role without full access loses them, and they are no
-  longer in the permission list of Roles.
+  longer in the permission list of Roles. This also goes for a module of your own whose
+  model is the user model or Leap's `Role`. To keep such a module open to other roles,
+  override `requiresFullAccess()` on it.
 - **The dashboard, the profile and logging out are open to every role**, and no longer
   in the permission list of Roles. A section a role still has for them does nothing and
   can be removed. Set `protected $for_every_role = true;` on a module of your own that
   every user needs, whatever their role.
 - **Logging out has only `read`.** Its `update` was never checked.
+- **A role that chooses files needs the filemanager.** Choosing a file in a media or
+  file field and browsing for an image in the editor open the filemanager, so give such
+  a role a section for it with `read`, and `create` to upload. Without `read` the
+  buttons to choose a file are gone. Previews and thumbnails keep working: the download
+  route no longer asks for `read`. On a filemanager disk that is not public, a role
+  without `read` only gets files that are registered as media.
 
 ## 1.29, a backup needs a strong password
 

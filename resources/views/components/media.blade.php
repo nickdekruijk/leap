@@ -6,7 +6,9 @@
              control, so they get their own spacing rather than the tight pairing
              .leap-button-add gives adjacent siblings. --}}
         <span class="leap-button-add-group">
-            <button class="leap-button-add" wire:click="$parent.fileBrowser('{{ $attribute->name }}', null, '{{ $attribute->sectionName }}')" type="button" aria-label="@lang($attribute->options['multiple'] ? 'leap::resource.add_files' : 'leap::resource.add_file')">@svg('fas-file-circle-plus', 'svg-icon')</button>
+            @if (\NickDeKruijk\Leap\Leap::canBrowseFiles())
+                <button class="leap-button-add" wire:click="$parent.fileBrowser('{{ $attribute->name }}', null, '{{ $attribute->sectionName }}')" type="button" aria-label="@lang($attribute->options['multiple'] ? 'leap::resource.add_files' : 'leap::resource.add_file')">@svg('fas-file-circle-plus', 'svg-icon')</button>
+            @endif
             @if ($this->aiImageEnabled())
                 {{-- The dialog itself lives once at the bottom of the editor; this only opens it. --}}
                 <button class="leap-button-add" type="button" aria-label="@lang('leap::resource.generate_image')"

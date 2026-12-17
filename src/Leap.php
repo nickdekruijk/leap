@@ -14,6 +14,7 @@ use NickDeKruijk\Leap\Classes\Attribute;
 use NickDeKruijk\Leap\Classes\ImageUrl;
 use NickDeKruijk\Leap\Classes\Section;
 use NickDeKruijk\Leap\Controllers\ModuleController;
+use NickDeKruijk\Leap\Livewire\FileManager;
 use NickDeKruijk\Leap\Traits\CanLog;
 
 class Leap
@@ -281,6 +282,15 @@ class Leap
             self::log('unauthorized', ['ability' => $ability, 'code' => $code, 'requestUri' => request()->getRequestUri()]);
             abort($code);
         }
+    }
+
+    /**
+     * Whether the current user may open the filemanager, which is also what a media or
+     * file field and the editor open to choose a file.
+     */
+    public static function canBrowseFiles(): bool
+    {
+        return Gate::allows('leap::read', new FileManager);
     }
 
     /**

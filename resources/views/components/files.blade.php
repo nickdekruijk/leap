@@ -1,6 +1,6 @@
 @props(['attribute', 'name', 'label', 'placeholder', 'browse'])
 <x-leap::label>
-    @if ($attribute->options['multiple'] || !$this->data[$attribute->name])
+    @if (\NickDeKruijk\Leap\Leap::canBrowseFiles() && ($attribute->options['multiple'] || !$this->data[$attribute->name]))
         <button class="leap-button-add" wire:click="$parent.fileBrowser('{{ $attribute->name }}')" type="button" aria-label="@lang($attribute->options['multiple'] ? 'leap::resource.add_files' : 'leap::resource.add_file')">@svg('fas-file-circle-plus', 'svg-icon')</button>
     @endif
 </x-leap::label>

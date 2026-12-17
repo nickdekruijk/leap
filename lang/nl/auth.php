@@ -31,7 +31,7 @@ return [
     'passkeys' => 'Passkeys',
     'passkeys_intro' => 'Log zonder wachtwoord in met de biometrie of pincode van je apparaat.',
     'permissions' => 'Rechten',
-    'permissions_hint' => 'Een rol opent alleen de modules die je hier toevoegt. Dashboard, profiel en uitloggen heeft iedereen. Gebruikers en gebruikersrollen zijn alleen voor volledige toegang.',
+    'permissions_hint' => 'Een rol opent alleen de modules die je hier toevoegt. Dashboard, profiel en uitloggen heeft iedereen. Gebruikers en gebruikersrollen zijn alleen voor volledige toegang. Kiezen of uploaden van bestanden, ook in de editor, vraagt rechten op Bestandsbeheer.',
     'profile_edit' => 'Profiel aanpassen',
     'read' => 'Lezen',
     'remember_me' => 'Onthoud mij',

@@ -31,7 +31,7 @@ return [
     'passkeys' => 'Passkeys',
     'passkeys_intro' => 'Sign in without a password using your device biometrics or PIN.',
     'permissions' => 'Permissions',
-    'permissions_hint' => 'A role opens only the modules you add here. Everyone has the dashboard, their profile and logging out. Users and roles are for full access only.',
+    'permissions_hint' => 'A role opens only the modules you add here. Everyone has the dashboard, their profile and logging out. Users and roles are for full access only. Choosing or uploading files, also in the editor, needs permissions on the filemanager.',
     'profile_edit' => 'Edit Profile',
     'read' => 'Read',
     'remember_me' => 'Remember Me',

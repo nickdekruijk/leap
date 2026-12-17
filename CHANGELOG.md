@@ -15,19 +15,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   now closed unless the role has full access. The defaults are only where the switches
   start in Roles. See `docs/upgrading.md`.
 - **Users and Roles are for full access only.** A role that could edit users or roles
-  could give itself any right.
+  could give itself any right. A resource of the project on the user model or on `Role`
+  is too, unless it overrides `requiresFullAccess()`. Make sure there is a role with
+  full access before updating, see `docs/upgrading.md`.
 - **The dashboard, the profile and logging out are always open**, whatever a role says,
   and are left out of the permission list of Roles. Before, the profile section there
   carried the name of whoever was logged in.
 - **Logging out has only the `read` permission.** Its `update` was never checked.
+- **Previews and thumbnails work for every role.** The download route of the filemanager
+  no longer asks for `read` on it, so media and file fields show their files to a role
+  without rights on the filemanager. On a disk that is not public such a role only gets
+  files registered as media. Choosing, browsing and uploading still need those rights,
+  and the buttons for it are only shown with them.
 
 ### Added
 
 - **`protected $for_every_role = true;`** makes a module always open with its default
   permissions and leaves it out of the permission list of Roles.
 - **A tooltip on the permissions of a role** says that a role opens only the modules
-  added to it, that everyone has the dashboard, their profile and logging out, and that
-  users and roles are for full access only.
+  added to it, that everyone has the dashboard, their profile and logging out, that users
+  and roles are for full access only, and that choosing files needs the filemanager.
+
+### Fixed
+
+- **Full access stored as `1` or `"1"` counts everywhere.** A module for full access only
+  compared it with `true`, so such a role, from an older seeder or added by hand, could
+  not open the backup module.
+- **The filemanager's download route never serves a backup.** With the filemanager and the
+  backups on the same disk, a role that could read the filemanager could download an
+  archive that is for full access only.
+- **A role that opens no module gets a 403 after logging in**, not a server error, on a
+  site without the dashboard and the profile in `leap.default_modules`.
 
 ## [1.29.0] - 2026-12-16
 

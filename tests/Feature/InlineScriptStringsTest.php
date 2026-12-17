@@ -45,6 +45,7 @@ class InlineScriptStringsTest extends TestCase
         '$attribute->showIfExpression', '$code', '$slugLocale', '$localeKey', '$translateFrom',
         '$key', '$show', '$close',
         "\$lazy ? 'true' : 'false'",
+        "\\NickDeKruijk\\Leap\\Leap::canBrowseFiles() ? 'true' : 'false'",
         "\$this->twoFactorEmailEnrolling ? 'confirmTwoFactorEmail' : 'confirmTwoFactor'",
         // Numbers.
         '$id', '$index', '$i', '$loop->index', '$depth', '$depth - 1', '$depth + 1',

@@ -101,6 +101,11 @@ class ModuleController extends Controller
      */
     public static function home(): RedirectResponse
     {
-        return redirect()->route('leap.module.'.static::getModules()->where('priority', '>=', -100)->first()->getSlug());
+        // A module without a slug, such as logging out, has no page to go to.
+        $module = static::getModules()->where('priority', '>=', -100)->first(fn ($module): bool => (bool) $module->getSlug());
+
+        abort_if($module === null, 403, 'No module found for this user');
+
+        return redirect()->route('leap.module.'.$module->getSlug());
     }
 }

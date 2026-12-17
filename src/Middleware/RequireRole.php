@@ -37,7 +37,10 @@ class RequireRole
         $permissions = [];
         foreach ($roles as $role) {
             $permissions_collection = collect($role->permissions);
-            $fullAccess = ($permissions_collection->where('_name', 'all_modules')->first()['all_permissions'] ?? false) === true;
+            $allModules = $permissions_collection->where('_name', 'all_modules')->first() ?? [];
+            // Read as a boolean, not compared with true: a role stored by hand or by an older
+            // seeder may hold 1 or "1", and such a superuser must not lose Users and Roles.
+            $fullAccess = filter_var($allModules['all_permissions'] ?? false, FILTER_VALIDATE_BOOLEAN);
             foreach ($modules as $module) {
                 // Full access or nothing: a permission a role holds for this module
                 // itself, or its defaults, do not open it.
@@ -52,10 +55,10 @@ class RequireRole
                     $granted = $fullAccess ? ['all_permissions' => true, ...$module->getDefaultPermissions()] : $module->getDefaultPermissions();
                 } else {
                     // Closed unless the role opens it: its own section for the module,
-                    // else full access. A role that does not mention a module does not
-                    // open it.
+                    // else what it grants on all modules. A role that mentions neither
+                    // does not open it.
                     $granted = $permissions_collection->where('_name', $module::class)->first()
-                        ?? ($fullAccess ? ['all_permissions' => true] : []);
+                        ?? [...$allModules, 'all_permissions' => $fullAccess];
                 }
                 foreach ($granted as $ability => $allowed) {
                     if ($ability === '_name') {

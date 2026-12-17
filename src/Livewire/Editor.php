@@ -2444,6 +2444,8 @@ class Editor extends Component
             return;
         }
 
+        abort_unless(Leap::canBrowseFiles(), 403);
+
         $files = array_filter($files, 'is_string');
         $this->data[$attribute] = trim(($this->data[$attribute] ?? '').PHP_EOL.implode(PHP_EOL, $files));
     }
@@ -2544,6 +2546,11 @@ class Editor extends Component
         if (! $this->editsAttribute($attribute)) {
             return;
         }
+
+        // Callable without the file browser ever being open. This registers the file as
+        // media, and registered media may be fetched by every role: without the check any
+        // file on a private disk could be had by naming it here first.
+        abort_unless(Leap::canBrowseFiles(), 403);
 
         $this->mediaUpdated[$attribute] = $attribute;
         foreach ($files as $file) {

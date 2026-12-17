@@ -9,6 +9,7 @@ use Livewire\Livewire;
 use NickDeKruijk\Leap\Leap;
 use NickDeKruijk\Leap\Livewire\Dashboard;
 use NickDeKruijk\Leap\Livewire\Editor;
+use NickDeKruijk\Leap\Livewire\FileManager;
 use NickDeKruijk\Leap\Models\Media;
 use NickDeKruijk\Leap\Models\Mediable;
 use NickDeKruijk\Leap\Tests\Fixtures\ChoiceModel;
@@ -57,6 +58,7 @@ class EditorChoiceValidationTest extends TestCase
         $this->actingAs(User::create(['name' => 'Admin', 'email' => 'a@example.com', 'password' => 'x']));
         Leap::context()->setModule(ChoiceResource::class)->setPermissions([
             ChoiceResource::class => ['read' => true, 'create' => true, 'update' => true, 'delete' => true],
+            FileManager::class => ['read' => true],
         ]);
     }
 

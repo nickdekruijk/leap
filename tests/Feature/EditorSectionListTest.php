@@ -70,6 +70,7 @@ class EditorSectionListTest extends TestCase
         Leap::context()->setModule(SectionListResource::class);
         Leap::context()->setPermissions([
             SectionListResource::class => ['read' => true, 'create' => true, 'update' => true, 'delete' => true],
+            FileManager::class => ['read' => true],
         ]);
     }
 

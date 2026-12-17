@@ -462,7 +462,7 @@ return [
             'xlsx',
             'zip',
         ],
-        'disk' => 'public', // Must refer to a disk defined in config/filesystems.php, e.g. 'local' or 'public'
+        'disk' => 'public', // Must refer to a disk defined in config/filesystems.php, e.g. 'local' or 'public'. Every role sees the previews of media and file fields, also without rights on the filemanager. On a disk whose 'visibility' is not 'public', such a role can only fetch files that are registered as media
         'sanitize_svg' => true, // Strip scripts, event handlers and javascript: URLs from uploaded SVGs. SVGs are served same-origin from the disk above, so an unsanitized SVG can run in an admin's session (stored XSS)
         // What happens when an upload has the name of a file that is already there and different contents. false stores it beside the old one as name-1.jpg, which is the safe answer: nothing that was on a page changes without someone saying so. true writes over it instead and everything pointing at that media keeps pointing at it, now showing the new picture -- which is what "upload a new version" is usually meant to do, but it changes every page using it at once. Only for someone with update permission; anyone else gets the numbered copy. Or a list of folders to write over in those folders (and their subfolders) only. The default does that for "static", the folder of fixed files a site points at by name, like its logos, so those can be replaced by uploading a file of the same name
         'upload_replace' => ['static'],

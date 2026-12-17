@@ -23,7 +23,8 @@ ability is granted when any accepted role grants it. A user without `read` on a 
 does not see it and receives a 404 (so the module's existence stays hidden).
 
 A role opens only what it names. A module without a section in the role stays closed,
-unless the role has full access (`all_permissions` on `all_modules`). The
+unless the role has full access (`all_permissions` on `all_modules`) or grants single
+abilities on `all_modules`, which a role made in code can do. The
 `$default_permissions` of a module are the switches it offers and where they start when
 the module is added to a role, not a grant.
 
@@ -31,11 +32,24 @@ A module can be for every role (`protected $for_every_role = true;`): it is alwa
 with its default permissions, whatever a role says, and it is not in the permission list
 of Roles. The dashboard, the profile and logging out are such modules.
 
+Previews and thumbnails of media and file fields are served to every role, also one
+without rights on the filemanager, through the filemanager's download route. Choosing a
+file in a media or file field and browsing for an image in the editor open the
+filemanager itself, so they need `read` on it, and uploading needs `create` as well;
+without `read` the buttons for it are not shown.
+
+When the filemanager disk is not public (its `visibility` in `config/filesystems.php` is
+not `public`), a role without `read` on the filemanager only gets files that are
+registered as media. The link behind a plain file field answers with a 404 for such a
+role. The folder of the [backup module](backup.md) is never served by this route.
+
 A module can be for full access only (`protected $full_access_only = true;`). Only a
 role with `all_permissions` on `all_modules` opens it, it is not in the permission list
 of Roles, and a permission a role holds for it anyway does not count. Users, Roles and
 the [backup module](backup.md) are such modules: a role that could edit users or roles
-could give itself any right.
+could give itself any right. For the same reason a resource of your own whose model is
+the user model or Leap's `Role` is one too, whatever it extends. Override
+`requiresFullAccess()` on it to open it to other roles on purpose.
 
 The resolved permission map and role name for the current request are available via
 `Leap::context()->permissionsFor($module)` and `Leap::context()->roleName()`.

@@ -170,20 +170,23 @@
                         }
                         tinymce.init(Object.assign({{ json_encode($options) }}, {
                             target: this.$refs.textarea,
-                            file_picker_callback: (callback, value, meta) => {
-                                this.$wire.$parent.tinymceBrowser();
-                                // One pick at a time, across every field on the page: a
-                                // browser closed without a choice left its listener behind,
-                                // and the next pick, in this field or another, handed the
-                                // file to that stale dialog as well.
-                                if (window.leapPickerOff) window.leapPickerOff();
-                                const off = Livewire.on('tinymceBrowser', (e) => {
-                                    off();
-                                    if (window.leapPickerOff === off) window.leapPickerOff = null;
-                                    callback(e[0]);
-                                });
-                                window.leapPickerOff = this.pickerOff = off;
-                            },
+                            // Without it TinyMCE leaves the browse button out of its dialogs.
+                            ...({{ \NickDeKruijk\Leap\Leap::canBrowseFiles() ? 'true' : 'false' }} ? {
+                                file_picker_callback: (callback, value, meta) => {
+                                    this.$wire.$parent.tinymceBrowser();
+                                    // One pick at a time, across every field on the page: a
+                                    // browser closed without a choice left its listener behind,
+                                    // and the next pick, in this field or another, handed the
+                                    // file to that stale dialog as well.
+                                    if (window.leapPickerOff) window.leapPickerOff();
+                                    const off = Livewire.on('tinymceBrowser', (e) => {
+                                        off();
+                                        if (window.leapPickerOff === off) window.leapPickerOff = null;
+                                        callback(e[0]);
+                                    });
+                                    window.leapPickerOff = this.pickerOff = off;
+                                },
+                            } : {}),
                             setup: (editor) => {
                                 this.editor = editor;
                                 // Only once it was really typed in. TinyMCE rewrites the HTML
