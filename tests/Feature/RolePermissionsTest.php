@@ -19,6 +19,7 @@ use NickDeKruijk\Leap\Navigation\Logout;
 use NickDeKruijk\Leap\Tests\Fixtures\OpenUserResource;
 use NickDeKruijk\Leap\Tests\Fixtures\OwnUserResource;
 use NickDeKruijk\Leap\Tests\Fixtures\StaticGetResource;
+use NickDeKruijk\Leap\Tests\Fixtures\TeamResource;
 use NickDeKruijk\Leap\Tests\Fixtures\User as UserModel;
 use NickDeKruijk\Leap\Tests\TestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -193,15 +194,26 @@ class RolePermissionsTest extends TestCase
 
     /**
      * Whoever edits the users can give themselves any role, whichever class the module is.
+     *
+     * @param  class-string  $module
      */
-    public function test_a_users_module_of_the_project_is_for_full_access_only_too(): void
+    #[DataProvider('ownUserModules')]
+    public function test_a_users_module_of_the_project_is_for_full_access_only_too(string $module): void
     {
-        config()->set('leap.default_modules', [Dashboard::class, OwnUserResource::class]);
+        config()->set('leap.default_modules', [Dashboard::class, $module]);
         $names = array_map(fn ($section) => $section->name, Leap::generatePermissionsSection()->sections);
-        $this->permissionsFor([['_name' => OwnUserResource::class, 'read' => true, 'update' => true]]);
+        $this->permissionsFor([['_name' => $module, 'read' => true, 'update' => true]]);
 
-        $this->assertNotContains(OwnUserResource::class, $names);
-        $this->assertFalse($this->can(OwnUserResource::class, 'read'));
+        $this->assertNotContains($module, $names);
+        $this->assertFalse($this->can($module, 'read'));
+    }
+
+    /**
+     * @return array<string, array{class-string}>
+     */
+    public static function ownUserModules(): array
+    {
+        return ['model in $model' => [OwnUserResource::class], 'model in getModel()' => [TeamResource::class]];
     }
 
     public function test_a_project_can_open_its_own_users_module_on_purpose(): void

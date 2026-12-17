@@ -17,7 +17,6 @@ use Livewire\Features\SupportFileUploads\FileUploadConfiguration;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\WithFileUploads;
 use NickDeKruijk\Leap\Classes\AiTask;
-use NickDeKruijk\Leap\Classes\BackupArchive;
 use NickDeKruijk\Leap\Classes\ImageGenerator;
 use NickDeKruijk\Leap\Leap;
 use NickDeKruijk\Leap\Models\Media;
@@ -906,40 +905,23 @@ class FileManager extends Module
 
         // A path with a dot-segment or a hidden name is not one the listing offers. 404,
         // like a file that is not there: the disk refused one that leaves it by throwing.
-        abort_if(preg_match('#(^|/)\.#', $file) === 1, 404);
+        // Nor is one with a backslash, which the disk would read as a slash.
+        abort_if(preg_match('#(^|/)\.|\\\\#', $file) === 1, 404);
 
-        abort_unless($this->mayDownload($file), 404);
+        // This route also serves the previews and thumbnails of media and file fields,
+        // which a role without rights on the filemanager has to see. On a public disk that
+        // gives nothing away: the files have a public address already. Any other disk is
+        // for who may browse it. Being registered as media says nothing about who may see
+        // a file, every upload is.
+        if (config('filesystems.disks.'.config('leap.filemanager.disk').'.visibility') !== 'public') {
+            Leap::validateFileBrowsing(404);
+        }
 
         // Check if the file exists
         abort_if(! $this->getStorage()->exists($file), 404);
 
         // Return the file as a response to not force downloads in browser
         return $this->getStorage()->response($file);
-    }
-
-    /**
-     * Whether the current user may fetch this file.
-     *
-     * This route also serves the previews and thumbnails of media and file fields, which
-     * a role without rights on the filemanager has to see. On a public disk that gives
-     * nothing away, the files have a public address already. On any other disk such a role
-     * only gets what is registered as media: a file name is too easy to guess.
-     */
-    private function mayDownload(string $file): bool
-    {
-        $disk = config('leap.filemanager.disk');
-
-        // An archive holds the whole database and is for full access only, through the
-        // backup module, also when it happens to be written to the disk shown here.
-        // Compared without case: on some file systems Backups/ is the same folder.
-        if ((config('leap.backup.disk') ?: 'local') === $disk
-            && str_starts_with(strtolower(ltrim($file, '/')), strtolower(BackupArchive::directory()).'/')) {
-            return false;
-        }
-
-        return Leap::canBrowseFiles()
-            || config('filesystems.disks.'.$disk.'.visibility') === 'public'
-            || Media::findFile($file) !== null;
     }
 
     public function editFile($close = false)

@@ -58,6 +58,7 @@ return [
     'queue_no_worker' => 'A backup can not be made: no queue worker is running on :connection (queue :queue).',
     'unavailable_zip' => 'Backups can not be made on this server: the PHP zip extension is missing.',
     'unavailable_disk' => 'Backups can not be made: the storage for archives has to be a local disk.',
+    'unavailable_in_filemanager' => 'Backups can not be made: the folder for archives is inside the filemanager, where other users can reach it. Choose another disk or folder in leap.backup.',
     'unavailable_driver' => 'The database can not be included: :driver is not supported, only MySQL, MariaDB and SQLite.',
     'unavailable_mysqldump' => 'The database can not be included: :binary was not found on the server.',
     'unavailable_files_disk' => 'The files can not be included: disk :disk is not a local disk.',

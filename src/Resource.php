@@ -20,6 +20,7 @@ use NickDeKruijk\Leap\Classes\RichtextSanitizer;
 use NickDeKruijk\Leap\Livewire\Toasts;
 use NickDeKruijk\Leap\Models\Role;
 use NickDeKruijk\Leap\Traits\ToastsValidationErrors;
+use ReflectionMethod;
 use Spatie\Translatable\HasTranslations;
 
 use function Illuminate\Support\enum_value;
@@ -337,7 +338,9 @@ class Resource extends Module
     {
         // Closing is always allowed. Opening shows the filemanager, which would answer
         // with a 404 halfway the render; the button is not there without this permission.
-        abort_if($attribute && ! $files && ! Leap::canBrowseFiles(), 403);
+        if ($attribute && ! $files) {
+            Leap::validateFileBrowsing();
+        }
 
         if ($sectionName) {
             $attributeParts = explode('.', $attribute);
@@ -362,7 +365,7 @@ class Resource extends Module
      */
     public function tinymceBrowser()
     {
-        abort_unless(Leap::canBrowseFiles(), 403);
+        Leap::validateFileBrowsing();
 
         $this->browse = [
             'attribute' => '_tinymce',
@@ -833,9 +836,17 @@ class Resource extends Module
      */
     public function requiresFullAccess(): bool
     {
-        return parent::requiresFullAccess()
-            || is_a($this->modelClass(), Role::class, true)
-            || is_a($this->modelClass(), Leap::userModel()::class, true);
+        if (parent::requiresFullAccess()) {
+            return true;
+        }
+
+        // A resource may work out its model in getModel(), as Leap's own User does. Only
+        // then is it asked: the class name is enough for any other, without making a model.
+        $model = (new ReflectionMethod($this, 'getModel'))->class === self::class
+            ? $this->modelClass()
+            : $this->getModel()::class;
+
+        return is_a($model, Role::class, true) || is_a($model, Leap::userModel()::class, true);
     }
 
     /**

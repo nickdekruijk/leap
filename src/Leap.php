@@ -279,9 +279,30 @@ class Leap
     public static function validatePermission(string $ability, int $code = 403)
     {
         if (Gate::denies('leap::'.$ability)) {
-            self::log('unauthorized', ['ability' => $ability, 'code' => $code, 'requestUri' => request()->getRequestUri()]);
-            abort($code);
+            self::deny($code, ['ability' => $ability]);
         }
+    }
+
+    /**
+     * Check if the user may open the filemanager, if not log it and abort, as
+     * validatePermission() does for the active module.
+     */
+    public static function validateFileBrowsing(int $code = 403): void
+    {
+        if (! self::canBrowseFiles()) {
+            self::deny($code, ['ability' => 'read', 'on' => FileManager::class]);
+        }
+    }
+
+    /**
+     * Log a refused request and end it.
+     *
+     * @param  array<string, string>  $context
+     */
+    private static function deny(int $code, array $context): never
+    {
+        self::log('unauthorized', [...$context, 'code' => $code, 'requestUri' => request()->getRequestUri()]);
+        abort($code);
     }
 
     /**

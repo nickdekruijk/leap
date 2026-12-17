@@ -24,9 +24,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Logging out has only the `read` permission.** Its `update` was never checked.
 - **Previews and thumbnails work for every role.** The download route of the filemanager
   no longer asks for `read` on it, so media and file fields show their files to a role
-  without rights on the filemanager. On a disk that is not public such a role only gets
-  files registered as media. Choosing, browsing and uploading still need those rights,
-  and the buttons for it are only shown with them.
+  without rights on the filemanager. This is for a public disk; on any other disk it
+  still asks for `read`. Choosing, browsing and uploading still need those rights, and
+  the buttons for it are only shown with them.
+- **The backup module refuses a folder inside the filemanager.** An archive is for full
+  access only, and a role that could read the filemanager could download or move it
+  there. The default folder is outside it. See `docs/upgrading.md`.
 
 ### Added
 
@@ -41,9 +44,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Full access stored as `1` or `"1"` counts everywhere.** A module for full access only
   compared it with `true`, so such a role, from an older seeder or added by hand, could
   not open the backup module.
-- **The filemanager's download route never serves a backup.** With the filemanager and the
-  backups on the same disk, a role that could read the filemanager could download an
-  archive that is for full access only.
+- **The filemanager's download route refuses a path with a backslash.** The disk reads it
+  as a slash, so a hidden file could be had under another name.
 - **A role that opens no module gets a 403 after logging in**, not a server error, on a
   site without the dashboard and the profile in `leap.default_modules`.
 

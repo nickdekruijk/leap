@@ -131,6 +131,10 @@ class BackupArchive
             return __('leap::backup.unavailable_disk');
         }
 
+        if ($this->insideFilemanager()) {
+            return __('leap::backup.unavailable_in_filemanager');
+        }
+
         // Never an archive without a password where one is required, so no archive
         // at all on a server that can not encrypt one.
         if ($this->passwordRequired() && ! $this->supportsPassword()) {
@@ -138,6 +142,43 @@ class BackupArchive
         }
 
         return null;
+    }
+
+    /**
+     * Whether the folder of the archives is one the filemanager shows. An archive holds
+     * the whole database and is for full access only, while the filemanager lets other
+     * roles download, rename and move what is in it. Compared by path, not by the name of
+     * the disk: two disks can share a folder.
+     */
+    protected function insideFilemanager(): bool
+    {
+        $disk = config('leap.filemanager.disk', 'public');
+
+        if (config('filesystems.disks.'.$disk.'.driver') !== 'local') {
+            return false;
+        }
+
+        return str_starts_with(
+            $this->comparablePath(static::disk()->path(static::directory())),
+            $this->comparablePath(Storage::disk($disk)->path('')),
+        );
+    }
+
+    /**
+     * A folder as one string to compare: symlinks followed, as far as it exists, and
+     * without case, because on some file systems Backups and backups are the same.
+     */
+    private function comparablePath(string $path): string
+    {
+        $path = rtrim($path, '/');
+        $missing = '';
+
+        while ($path !== '' && $path !== '/' && $path !== '.' && realpath($path) === false) {
+            $missing = '/'.basename($path).$missing;
+            $path = dirname($path);
+        }
+
+        return strtolower(rtrim((realpath($path) ?: $path).$missing, '/')).'/';
     }
 
     /**

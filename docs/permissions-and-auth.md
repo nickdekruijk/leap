@@ -38,10 +38,9 @@ file in a media or file field and browsing for an image in the editor open the
 filemanager itself, so they need `read` on it, and uploading needs `create` as well;
 without `read` the buttons for it are not shown.
 
-When the filemanager disk is not public (its `visibility` in `config/filesystems.php` is
-not `public`), a role without `read` on the filemanager only gets files that are
-registered as media. The link behind a plain file field answers with a 404 for such a
-role. The folder of the [backup module](backup.md) is never served by this route.
+This goes for a public filemanager disk, whose files have a public address anyway. When
+its `visibility` in `config/filesystems.php` is not `public`, previews need `read` on the
+filemanager too, and a role without it gets a 404 for them.
 
 A module can be for full access only (`protected $full_access_only = true;`). Only a
 role with `all_permissions` on `all_modules` opens it, it is not in the permission list

@@ -123,6 +123,10 @@ site without `schedule:run` is covered too.
 Loose files in the backup folder that no row owns are removed once they are past the
 same time.
 
+The folder of the archives has to be outside the filemanager disk. An archive is for full
+access only, and the filemanager lets other roles download and move what is in it. The
+module says so and makes no archive when the folder is inside it.
+
 Making, downloading and deleting an archive are written to the Leap log.
 
 ## Configuration
@@ -131,7 +135,7 @@ Making, downloading and deleting an archive are written to the Leap log.
 'backup' => [
     'enabled' => env('LEAP_BACKUP', false),
     'retention_hours' => 24,
-    'disk' => 'local', // A local disk that is not public
+    'disk' => 'local', // A local disk that is not public, outside the filemanager
     'path' => 'backups', // storage/app/private/backups on the default local disk
     'timeout' => 3600,
     'min_free_mb' => 1024, // Free space to leave on the disk after the archive

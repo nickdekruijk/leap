@@ -58,6 +58,7 @@ return [
     'queue_no_worker' => 'Een back-up maken kan niet: er draait geen queue-worker op :connection (queue :queue).',
     'unavailable_zip' => 'Back-ups maken kan niet op deze server: de PHP-extensie zip ontbreekt.',
     'unavailable_disk' => 'Back-ups maken kan niet: de opslag voor archieven moet een lokale schijf zijn.',
+    'unavailable_in_filemanager' => 'Back-ups maken kan niet: de map voor archieven ligt binnen Bestandsbeheer, waar ook andere gebruikers bij kunnen. Kies in leap.backup een andere disk of map.',
     'unavailable_driver' => 'De database kan niet mee: :driver wordt niet ondersteund, alleen MySQL, MariaDB en SQLite.',
     'unavailable_mysqldump' => 'De database kan niet mee: :binary is niet gevonden op de server.',
     'unavailable_files_disk' => 'De bestanden kunnen niet mee: schijf :disk is geen lokale schijf.',

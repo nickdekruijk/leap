@@ -4,6 +4,7 @@ namespace NickDeKruijk\Leap\Tests\Feature;
 
 use Illuminate\Queue\Events\Looping;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
 use NickDeKruijk\Leap\Classes\BackupArchive;
@@ -13,6 +14,7 @@ use NickDeKruijk\Leap\Livewire\Backup;
 use NickDeKruijk\Leap\Models\Backup as BackupModel;
 use NickDeKruijk\Leap\Tests\BackupTestCase;
 use NickDeKruijk\Leap\Tests\Fixtures\FakeBackupArchive;
+use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 
 class BackupRefusalTest extends BackupTestCase
@@ -336,5 +338,64 @@ class BackupRefusalTest extends BackupTestCase
         BackupModel::create(['kind' => 'database', 'status' => BackupModel::PENDING]);
 
         Livewire::test(Backup::class)->assertSeeHtml('wire:poll.3s')->assertSee(__('leap::backup.busy'));
+    }
+
+    /**
+     * Storage folders relative to the storage of the test: the filemanager's, that of the
+     * archives' disk, and the folder on it.
+     *
+     * @return array<string, array{string, string, string, bool}>
+     */
+    public static function archiveFolders(): array
+    {
+        return [
+            'the same disk' => ['private', 'private', 'backups', true],
+            'a disk above it' => ['app', 'app/private', 'backups', true],
+            'the folder itself' => ['app/backups', 'app', 'backups', true],
+            'another case' => ['app/Backups', 'app', 'backups', true],
+            'next to it' => ['app/public', 'app/private', 'backups', false],
+            'a name that starts the same' => ['app/back', 'app', 'backups', false],
+            'above the filemanager' => ['app/public', 'app', 'backups', false],
+        ];
+    }
+
+    /**
+     * An archive is for full access only, and the filemanager lets other roles download
+     * and move what is in it.
+     */
+    #[DataProvider('archiveFolders')]
+    public function test_archives_inside_the_filemanager_are_refused(string $filemanager, string $archives, string $path, bool $refused): void
+    {
+        $root = sys_get_temp_dir().'/leap-backup-'.uniqid().'/';
+        config([
+            'filesystems.disks.files' => ['driver' => 'local', 'root' => $root.$filemanager],
+            'filesystems.disks.archives' => ['driver' => 'local', 'root' => $root.$archives],
+            'leap.filemanager.disk' => 'files',
+            'leap.backup.disk' => 'archives',
+            'leap.backup.path' => $path,
+        ]);
+
+        $reason = app(BackupArchive::class)->unavailable();
+        // The disks create their folder when they are first used.
+        File::deleteDirectory($root);
+
+        $this->assertSame($refused ? __('leap::backup.unavailable_in_filemanager') : null, $reason);
+    }
+
+    public function test_the_default_folder_is_outside_the_filemanager(): void
+    {
+        $this->create()->assertNotDispatched('toast-error');
+
+        $this->assertSame(1, BackupModel::count());
+    }
+
+    public function test_archives_on_the_disk_of_the_filemanager_are_refused(): void
+    {
+        config(['leap.backup.disk' => 'public']);
+
+        $this->create()->assertDispatched('toast-error', __('leap::backup.unavailable_in_filemanager'));
+
+        $this->assertSame(0, BackupModel::count());
+        Queue::assertNothingPushed();
     }
 }

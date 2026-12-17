@@ -29,8 +29,13 @@ Nothing changes for a role with full access, such as the usual superuser.
   file field and browsing for an image in the editor open the filemanager, so give such
   a role a section for it with `read`, and `create` to upload. Without `read` the
   buttons to choose a file are gone. Previews and thumbnails keep working: the download
-  route no longer asks for `read`. On a filemanager disk that is not public, a role
-  without `read` only gets files that are registered as media.
+  route no longer asks for `read` on a public disk. On a filemanager disk that is not
+  public previews do need `read`.
+- **The backup module refuses a folder inside the filemanager.** Only for a site with the
+  backup module on, whose `leap.backup` disk and path are inside the filemanager disk.
+  The default is not. Choose another disk or path, and delete an archive that is still
+  there before you update: until it is cleaned up, after 24 hours at most, the
+  filemanager shows it.
 
 ## 1.29, a backup needs a strong password
 

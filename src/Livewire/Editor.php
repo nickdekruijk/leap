@@ -2444,7 +2444,7 @@ class Editor extends Component
             return;
         }
 
-        abort_unless(Leap::canBrowseFiles(), 403);
+        Leap::validateFileBrowsing();
 
         $files = array_filter($files, 'is_string');
         $this->data[$attribute] = trim(($this->data[$attribute] ?? '').PHP_EOL.implode(PHP_EOL, $files));
@@ -2547,16 +2547,15 @@ class Editor extends Component
             return;
         }
 
-        // Callable without the file browser ever being open. This registers the file as
-        // media, and registered media may be fetched by every role: without the check any
-        // file on a private disk could be had by naming it here first.
-        abort_unless(Leap::canBrowseFiles(), 403);
+        // Callable without the file browser ever being open, and it registers any file it
+        // is given as media.
+        Leap::validateFileBrowsing();
 
         $this->mediaUpdated[$attribute] = $attribute;
         foreach ($files as $file) {
             // The file browser sends paths it listed itself; anything else is skipped
             // before it reaches the disk, which refuses a path that leaves it by throwing.
-            if (! is_string($file) || $file === '' || preg_match('#(^|/)\.#', $file)) {
+            if (! is_string($file) || $file === '' || preg_match('#(^|/)\.|\\\\#', $file)) {
                 continue;
             }
             if ($media = Media::forFile($file)) {
