@@ -22,10 +22,20 @@ panel. Each role grants per-module `read` / `create` / `update` / `delete`, or
 ability is granted when any accepted role grants it. A user without `read` on a module
 does not see it and receives a 404 (so the module's existence stays hidden).
 
+A role opens only what it names. A module without a section in the role stays closed,
+unless the role has full access (`all_permissions` on `all_modules`). The
+`$default_permissions` of a module are the switches it offers and where they start when
+the module is added to a role, not a grant.
+
+A module can be for every role (`protected $for_every_role = true;`): it is always open
+with its default permissions, whatever a role says, and it is not in the permission list
+of Roles. The dashboard, the profile and logging out are such modules.
+
 A module can be for full access only (`protected $full_access_only = true;`). Only a
 role with `all_permissions` on `all_modules` opens it, it is not in the permission list
-of Roles, and a permission a role holds for it anyway does not count. The
-[backup module](backup.md) is one.
+of Roles, and a permission a role holds for it anyway does not count. Users, Roles and
+the [backup module](backup.md) are such modules: a role that could edit users or roles
+could give itself any right.
 
 The resolved permission map and role name for the current request are available via
 `Leap::context()->permissionsFor($module)` and `Leap::context()->roleName()`.

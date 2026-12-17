@@ -14,8 +14,14 @@ class Logout extends Module
 
     protected $default_permissions = [
         'read' => true,
-        'update' => true,
     ];
+
+    /**
+     * Every user has it, whatever their role.
+     *
+     * @var bool
+     */
+    protected $for_every_role = true;
 
     public function getTitle(): string
     {

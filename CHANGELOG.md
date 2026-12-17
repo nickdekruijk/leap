@@ -5,6 +5,30 @@ All notable changes to `nickdekruijk/leap` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.30.0] - 2026-12-17
+
+### Changed
+
+- **A role opens only what it names.** A role without a section for a module got the
+  module's default permissions, so a module with `read` on by default, such as the
+  filemanager or Not found, was open to every role that left it out. Such a module is
+  now closed unless the role has full access. The defaults are only where the switches
+  start in Roles. See `docs/upgrading.md`.
+- **Users and Roles are for full access only.** A role that could edit users or roles
+  could give itself any right.
+- **The dashboard, the profile and logging out are always open**, whatever a role says,
+  and are left out of the permission list of Roles. Before, the profile section there
+  carried the name of whoever was logged in.
+- **Logging out has only the `read` permission.** Its `update` was never checked.
+
+### Added
+
+- **`protected $for_every_role = true;`** makes a module always open with its default
+  permissions and leaves it out of the permission list of Roles.
+- **A tooltip on the permissions of a role** says that a role opens only the modules
+  added to it, that everyone has the dashboard, their profile and logging out, and that
+  users and roles are for full access only.
+
 ## [1.29.0] - 2026-12-16
 
 ### Changed

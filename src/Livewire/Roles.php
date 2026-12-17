@@ -19,6 +19,13 @@ class Roles extends Resource
 
     public $model = Role::class;
 
+    /**
+     * Only for full access: a role that could edit roles could give itself any right.
+     *
+     * @var bool
+     */
+    protected $full_access_only = true;
+
     public $priority = 901;
 
     public $icon = 'fas-user-lock';

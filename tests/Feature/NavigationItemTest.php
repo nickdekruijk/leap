@@ -117,7 +117,7 @@ class NavigationItemTest extends TestCase
         $defaults = (new \ReflectionProperty(Logout::class, 'default_permissions'))
             ->getValue(new Logout);
 
-        $this->assertSame(['read' => true, 'update' => true], $defaults);
+        $this->assertSame(['read' => true], $defaults);
     }
 
     /**

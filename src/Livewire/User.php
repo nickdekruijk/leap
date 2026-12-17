@@ -11,6 +11,13 @@ use NickDeKruijk\Leap\Resource;
 class User extends Resource
 {
     /**
+     * Only for full access: a role that could edit users could give itself any right.
+     *
+     * @var bool
+     */
+    protected $full_access_only = true;
+
+    /**
      * The panel's users are whoever the configured auth provider authenticates,
      * not a guess at App\Models\User. Resource::getModel() derives the model from
      * the class name, which breaks the moment a project authenticates something

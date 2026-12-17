@@ -17,8 +17,10 @@ class Module extends Component
     use NavigationItem;
 
     /**
-     * The available permissions for this module and their default values.
-     * A role with permissions to this module will overrule these.
+     * The available permissions for this module and the value each switch starts at when
+     * the module is added to a role in Roles. A role without a section for the module gets
+     * none of them, unless the module is for every role ($for_every_role), which always
+     * has them.
      *
      * @var array
      */
@@ -44,6 +46,23 @@ class Module extends Component
     public function requiresFullAccess(): bool
     {
         return (bool) $this->full_access_only;
+    }
+
+    /**
+     * For every role: always open with its default permissions, whatever a role says.
+     * Such a module is left out of the permission list of Roles. Meant for what each user
+     * needs whatever their role, such as the dashboard, their own profile and logging out.
+     *
+     * @var bool
+     */
+    protected $for_every_role = false;
+
+    /**
+     * Whether every role has this module, with its default permissions.
+     */
+    public function isForEveryRole(): bool
+    {
+        return (bool) $this->for_every_role;
     }
 
     /**

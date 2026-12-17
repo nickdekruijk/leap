@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Auth;
 use NickDeKruijk\Leap\Controllers\ModuleController;
 use NickDeKruijk\Leap\Leap;
 use NickDeKruijk\Leap\Models\Role;
+use NickDeKruijk\Leap\Module;
 use Symfony\Component\HttpFoundation\Response;
 
 class RequireRole
@@ -45,9 +46,17 @@ class RequireRole
 
                     continue;
                 }
-                $granted = $permissions_collection->where('_name', $module::class)->first()
-                    ?? $permissions_collection->where('_name', 'all_modules')->first()
-                    ?? $module->getDefaultPermissions();
+                // Always open with its defaults, whatever the role says: the dashboard,
+                // the profile and logging out are what every user needs.
+                if ($module instanceof Module && $module->isForEveryRole()) {
+                    $granted = $fullAccess ? ['all_permissions' => true, ...$module->getDefaultPermissions()] : $module->getDefaultPermissions();
+                } else {
+                    // Closed unless the role opens it: its own section for the module,
+                    // else full access. A role that does not mention a module does not
+                    // open it.
+                    $granted = $permissions_collection->where('_name', $module::class)->first()
+                        ?? ($fullAccess ? ['all_permissions' => true] : []);
+                }
                 foreach ($granted as $ability => $allowed) {
                     if ($ability === '_name') {
                         continue;

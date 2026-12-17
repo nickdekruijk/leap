@@ -53,6 +53,13 @@ class Profile extends Module
         'update' => true,
     ];
 
+    /**
+     * Every user has it, whatever their role.
+     *
+     * @var bool
+     */
+    protected $for_every_role = true;
+
     public function mount()
     {
         $this->log('read');

@@ -378,8 +378,9 @@ class Leap
 
         // Then add the sections for each module with their permissions as switches
         foreach (ModuleController::getAllModules() as $module) {
-            // Not a choice to give: only full access opens such a module.
-            if (method_exists($module, 'requiresFullAccess') && $module->requiresFullAccess()) {
+            // Not a choice to give: only full access opens such a module, and one that
+            // is for every role is always open.
+            if ($module instanceof Module && ($module->requiresFullAccess() || $module->isForEveryRole())) {
                 continue;
             }
             $attributes = [];
@@ -390,7 +391,7 @@ class Leap
         }
 
         // Return the sections as an Attribute
-        return Attribute::make('permissions')->label(__('leap::auth.permissions'))->sections(...$sections);
+        return Attribute::make('permissions')->label(__('leap::auth.permissions'))->hint(__('leap::auth.permissions_hint'))->sections(...$sections);
     }
 
     /**

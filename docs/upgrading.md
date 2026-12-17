@@ -3,6 +3,24 @@
 Release by release, newest first. See [CHANGELOG.md](../CHANGELOG.md) for the full list;
 these are the practical notes.
 
+## 1.30, a role opens only what it names
+
+Nothing changes for a role with full access, such as the usual superuser.
+
+- **A module a role does not name is closed.** Before, a role without a section for a
+  module got the module's `$default_permissions`, so a module with `'read' => true` in
+  its defaults (the filemanager, Not found, and many app modules that only read and
+  delete) was open to every role that left it out. Check each role other than full
+  access after `composer update`, and add a section for every module it should keep.
+- **Users and Roles are for full access only.** A role that could edit users or roles
+  could give itself any right. A role without full access loses them, and they are no
+  longer in the permission list of Roles.
+- **The dashboard, the profile and logging out are open to every role**, and no longer
+  in the permission list of Roles. A section a role still has for them does nothing and
+  can be removed. Set `protected $for_every_role = true;` on a module of your own that
+  every user needs, whatever their role.
+- **Logging out has only `read`.** Its `update` was never checked.
+
 ## 1.29, a backup needs a strong password
 
 Nothing changes on a site with the backup module off.

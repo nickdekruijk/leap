@@ -7,7 +7,6 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use NickDeKruijk\Leap\Leap;
-use NickDeKruijk\Leap\Livewire\Dashboard;
 use NickDeKruijk\Leap\Livewire\FileManager;
 use NickDeKruijk\Leap\Livewire\Profile;
 use NickDeKruijk\Leap\Models\Role;
@@ -135,15 +134,16 @@ class SecurityHardeningTest extends TestCase
 
     public function test_permissions_are_combined_across_roles(): void
     {
-        $reader = Role::create(['name' => 'reader', 'permissions' => [['_name' => Dashboard::class, 'read' => true, 'create' => false, 'update' => false, 'delete' => false]]]);
-        $editor = Role::create(['name' => 'editor', 'permissions' => [['_name' => Dashboard::class, 'read' => false, 'create' => false, 'update' => true, 'delete' => false]]]);
+        $reader = Role::create(['name' => 'reader', 'permissions' => [['_name' => FileManager::class, 'read' => true, 'create' => false, 'update' => false, 'delete' => false]]]);
+        $editor = Role::create(['name' => 'editor', 'permissions' => [['_name' => FileManager::class, 'read' => false, 'create' => false, 'update' => true, 'delete' => false]]]);
         $user = $this->createUser(superuser: false);
         $user->roles()->attach([$reader->id, $editor->id]);
 
+        // A module a role opens itself: the dashboard is open to every role whatever it says.
         // leap.home redirects to the first readable module; the middleware has run by then.
         $this->actingAs($user)->get(route('leap.home'));
 
-        $permissions = Leap::context()->permissionsFor(Dashboard::class);
+        $permissions = Leap::context()->permissionsFor(FileManager::class);
         $this->assertTrue($permissions['read']);
         $this->assertTrue($permissions['update']);
         $this->assertFalse($permissions['delete']);

@@ -18,6 +18,13 @@ class Dashboard extends Module
         'read' => true,
     ];
 
+    /**
+     * Every user has it, whatever their role.
+     *
+     * @var bool
+     */
+    protected $for_every_role = true;
+
     public function render()
     {
         $this->log('read');
