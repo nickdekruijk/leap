@@ -445,6 +445,7 @@ class Editor extends Component
             data_set($this->data, "$base.".$this->activeLocale, $this->slugifyValue($base, $out[$base] ?? $source));
             $this->dispatch('leap-fields-translated');
         } catch (\Throwable $e) {
+            report($e);
             $this->dispatch('toast-error', __('leap::resource.translate_failed'))->to(Toasts::class);
         }
     }
@@ -484,6 +485,7 @@ class Editor extends Component
 
             $this->dispatch('leap-fields-translated');
         } catch (\Throwable $e) {
+            report($e);
             $this->dispatch('toast-error', __('leap::resource.translate_failed'))->to(Toasts::class);
         }
     }
@@ -2308,7 +2310,7 @@ class Editor extends Component
                     $this->syncPivot($model);
 
                     $this->log('create', ['id' => $model->getKey()]);
-                    $this->dispatch('toast', $model[$this->parentModule()->indexAttributes()->first()->name].' ('.$model->getKey().') '.__('leap::resource.created'))->to(Toasts::class);
+                    $this->dispatch('toast', $this->parentModule()->recordName($model)[0].' ('.$model->getKey().') '.__('leap::resource.created'))->to(Toasts::class);
                     $this->dispatch('updateIndex', $model->exists ? $model->getKey() : null);
                     $this->editing = $model->getKey();
                 } else {
@@ -2407,7 +2409,7 @@ class Editor extends Component
             $this->log('create', ['clone' => $this->editing.' -> '.$model->getKey()]);
             // Force reload of editor data
             $this->openEditor($model->getKey());
-            $this->dispatch('toast', $model[$this->parentModule()->indexAttributes()->first()->name].' ('.$model->getKey().') '.__('leap::resource.created'))->to(Toasts::class);
+            $this->dispatch('toast', $this->parentModule()->recordName($model)[0].' ('.$model->getKey().') '.__('leap::resource.created'))->to(Toasts::class);
             $this->dispatch('updateIndex', $model->getKey());
         }
     }
@@ -2421,7 +2423,7 @@ class Editor extends Component
     {
         Leap::validatePermission('delete');
         $model = $this->getModel($this->editing);
-        $title = $model[$this->parentModule()->indexAttributes()->first()->name];
+        [$title] = $this->parentModule()->recordName($model);
         $this->dispatch('toast', $title.' ('.$model->getKey().') '.__('leap::resource.deleted'))->to(Toasts::class);
         // The title goes along: once the record is gone, the id alone says nothing,
         // and a deleted user's own log entries no longer point at them either.

@@ -985,7 +985,16 @@ return [
         'translate' => [
             'provider' => null, // 'gemini' | 'claude' | 'openai' | 'deepl'
             'model' => null,    // null => provider default; override e.g. 'claude-sonnet-5'
-            // 'max_tokens' => 8192, // chat providers: cap the reply; raise for long pages
+            // 'max_tokens' => 8192, // chat providers: cap the reply to one batch
+            // 'effort' => 'low',    // claude models that think: less of it is faster and cheaper
+            // Chat providers: a long page is split into batches of this many characters,
+            // translated at the same time. One field is never split. 0 = all in one request.
+            'batch_size' => 4000,
+            // Chat providers: the project's own wording, added to the prompt. '*' is for
+            // every language, a locale for that one only, for example:
+            //   '*' => 'Leave the brand name Le Boat as it is.',
+            //   'nl' => 'Address the reader with "je". Licence (to sail) is "vaarbewijs".',
+            'instructions' => [],
         ],
 
         // Generate an image from a prompt: in the editor next to a media field's browse

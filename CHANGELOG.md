@@ -5,10 +5,39 @@ All notable changes to `nickdekruijk/leap` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.31.0] - 2026-12-19
+
+### Added
+
+- **Your own wording for translations.** `leap.ai.translate.instructions` goes into the
+  prompt of the chat providers: `*` for every language, a locale for that one only. For a
+  word list, brand names that stay as they are, or how to address the reader.
+- **`leap.ai.<task>.effort`** for Claude models that think before they answer, such as
+  `low`. Translating needs little of it, and it is slower and paid for.
+- **A title that is missing in the language of the panel is shown in another one**, with
+  that language next to it. A record written only in Dutch had an empty row in an English
+  panel, and no name in the messages after adding or deleting it.
+
+### Changed
+
+- **A long page is translated in batches, at the same time.** Everything went in one
+  request, which took a minute and a half for 22,000 characters, longer than most web
+  servers wait. `leap.ai.translate.batch_size` (default `4000` characters) sets the size
+  of a batch, `0` goes back to one request. DeepL is not affected.
+- **A translation that fails is reported**, next to the message the editor already gets.
 
 ### Fixed
 
+- **A translation that is cut off no longer fills in the source text.** When the reply
+  was too long or left a field out, the original text went into the other language and
+  looked translated. It is now refused: the editor says that translating failed and the
+  fields stay as they were. `AiTask::translate()` throws a `RuntimeException`.
+- **The Translate button works after switching the language tab.** It compared the source
+  with the language the editor was opened in, so it stayed grey for the other one.
+- **A slug is always translated.** A model sometimes left it in the source language,
+  because the prompt asks to leave URLs alone.
+- **Claude models that think before they answer work.** Only the first part of a reply
+  was read, which for those models is not the answer, so it counted as empty.
 - **What Roles keeps about a section is no permission.** Folding a section up stored
   `_closed` in it, and its order `_sort`, and both were read as if they were rights of
   the role. Nothing asked for them, so it changed nothing; the keys are now left out.

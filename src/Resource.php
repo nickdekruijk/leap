@@ -402,6 +402,33 @@ class Resource extends Module
         return $this->translatable;
     }
 
+    /**
+     * What a record is called in the panel: its first index column. Written only in another
+     * language than the panel's, it would be empty there, so it then comes from the first
+     * of leap.locales that has it, along with that locale. The locale is null otherwise.
+     *
+     * @return array{0: mixed, 1: string|null}
+     */
+    public function recordName(Model $record): array
+    {
+        $attribute = $this->indexAttributes()->first();
+        $name = $attribute ? $record->{$attribute->name} : null;
+
+        if (! blank($name) || ! $attribute || ! $this->hasTranslation($attribute) || ! method_exists($record, 'getTranslations')) {
+            return [$name, null];
+        }
+
+        $translations = $record->getTranslations($attribute->name);
+
+        foreach (array_unique([...array_keys(config('leap.locales') ?? []), ...array_keys($translations)]) as $locale) {
+            if (! blank($translations[$locale] ?? null)) {
+                return [$translations[$locale], (string) $locale];
+            }
+        }
+
+        return [$name, null];
+    }
+
     private Attribute|false|null $sortableCache = null;
 
     private Attribute|false|null $treeviewCache = null;

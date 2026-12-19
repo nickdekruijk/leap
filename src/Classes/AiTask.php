@@ -2,8 +2,12 @@
 
 namespace NickDeKruijk\Leap\Classes;
 
+use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\Pool;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
+use Throwable;
 
 /**
  * A single configured AI task (e.g. 'alt_text', 'translate') bound to the
@@ -89,18 +93,60 @@ class AiTask
      */
     public function prompt(string $text, array $images = [], bool $json = false): string
     {
+        return $this->readReply($this->sendPrompt(Http::createPendingRequest(), $text, $images, $json));
+    }
+
+    /**
+     * Send a prompt to the task's provider over the given request. On a request from a
+     * pool this returns the promise, otherwise the response.
+     *
+     * @param  list<array{mime: string, data: string}>  $images
+     */
+    private function sendPrompt(PendingRequest $request, string $text, array $images, bool $json): mixed
+    {
+        $request->connectTimeout(10)->timeout((int) config('leap.ai.timeout', 60));
+
         return match ($this->provider) {
-            'gemini' => $this->callGemini($text, $images, $json),
-            'claude' => $this->callClaude($text, $images, $json),
-            'openai' => $this->callOpenai($text, $images, $json),
+            'gemini' => $this->sendGemini($request, $text, $images, $json),
+            'claude' => $this->sendClaude($request, $text, $images),
+            'openai' => $this->sendOpenai($request, $text, $images, $json),
             'deepl' => throw new RuntimeException('DeepL supports translation only; use translate()'),
             default => throw new RuntimeException("No AI provider configured for task '$this->task'"),
         };
     }
 
     /**
+     * The text of a chat provider's response.
+     */
+    private function readReply(Response $response): string
+    {
+        $name = ['gemini' => 'Gemini', 'claude' => 'Claude', 'openai' => 'OpenAI'][$this->provider] ?? $this->provider;
+
+        if ($response->failed()) {
+            throw new RuntimeException("$name request failed: ".$response->status());
+        }
+
+        $text = match ($this->provider) {
+            'gemini' => $response->json('candidates.0.content.parts.0.text'),
+            // Not simply the first block: a model that thinks puts a thinking block before it
+            'claude' => collect($response->json('content'))->pluck('text')->filter()->first(),
+            'openai' => $response->json('choices.0.message.content'),
+            default => null,
+        };
+
+        if (! is_string($text) || $text === '') {
+            throw new RuntimeException("$name returned an empty response");
+        }
+
+        return $text;
+    }
+
+    /**
      * Translate a map of values into $to (locale code), optionally from $from.
      * Keys are preserved; HTML markup is kept intact. Returns [key => translated].
+     *
+     * All or nothing: a reply that is cut off or leaves a field out throws, because a
+     * source text handed back in its place would pass for a translation and be saved.
      *
      * @param  array<string, string>  $values
      * @return array<string, string>
@@ -111,28 +157,101 @@ class AiTask
             return [];
         }
 
+        // Waiting for the provider can outlast PHP's default limit for a web request
+        $limit = (int) config('leap.ai.timeout', 60) + 30;
+        if ((int) ini_get('max_execution_time') > 0 && (int) ini_get('max_execution_time') < $limit) {
+            set_time_limit($limit);
+        }
+
         if ($this->provider === 'deepl') {
             return $this->deeplTranslate($values, $to, $from);
         }
 
-        // Chat providers (gemini/claude/openai): one JSON round-trip.
-        $prompt = 'Translate the string values of this JSON object'
+        // Chat providers (gemini/claude/openai): one JSON round-trip per batch, all at
+        // the same time. A long page in a single request takes minutes to write.
+        $batches = $this->batches($values);
+        $prompts = array_map(fn (array $batch) => $this->translatePrompt($batch, $to, $from), $batches);
+
+        $replies = count($prompts) === 1
+            ? [$this->prompt($prompts[0], [], json: true)]
+            : array_map(
+                fn ($result) => $result instanceof Throwable ? throw $result : $this->readReply($result),
+                Http::pool(fn (Pool $pool) => array_map(
+                    fn (int $index) => $this->sendPrompt($pool->as((string) $index), $prompts[$index], [], true),
+                    array_keys($prompts),
+                )),
+            );
+
+        $translated = [];
+        foreach ($batches as $index => $batch) {
+            $decoded = self::decodeReply($replies[$index]);
+
+            foreach ($batch as $key => $value) {
+                $translation = $decoded[$key] ?? null;
+
+                if (! is_scalar($translation) || trim((string) $translation) === '' && trim($value) !== '') {
+                    throw new RuntimeException("The translation by $this->provider is cut off or leaves out '$key'");
+                }
+
+                $translated[$key] = (string) $translation;
+            }
+        }
+
+        return $translated;
+    }
+
+    /**
+     * Split values into batches of at most leap.ai.translate.batch_size characters, in
+     * their own order. A value longer than that goes alone, it is never cut.
+     *
+     * @param  array<string, string>  $values
+     * @return list<array<string, string>>
+     */
+    private function batches(array $values): array
+    {
+        $max = (int) config('leap.ai.translate.batch_size', 4000);
+        $batches = [];
+        $size = 0;
+
+        foreach ($values as $key => $value) {
+            $length = mb_strlen($value);
+
+            if ($batches === [] || $max > 0 && $size + $length > $max) {
+                $batches[] = [];
+                $size = 0;
+            }
+
+            $batches[array_key_last($batches)][$key] = $value;
+            $size += $length;
+        }
+
+        return $batches;
+    }
+
+    /**
+     * The prompt that asks a chat provider to translate one batch of values.
+     *
+     * @param  array<string, string>  $values
+     */
+    private function translatePrompt(array $values, string $to, ?string $from): string
+    {
+        // The project's own wording: '*' for every language, a locale for that one only
+        $instructions = (array) config('leap.ai.translate.instructions', []);
+        $instructions = implode("\n", array_filter([$instructions['*'] ?? null, $instructions[$to] ?? null]));
+
+        return 'Translate the string values of this JSON object'
             .($from ? ' from '.$this->languageName($from) : '')
             .' to '.$this->languageName($to).'. Preserve all HTML markup exactly — every tag, '
             .'attribute, link URL (href), image src, list and table structure must stay identical. '
             .'Translate only the human-readable text between tags (and visible link text); never '
             .'change tag names, attribute values, or URLs. '
+            // Without this a model now and then takes a slug for an address to leave alone
+            .'A value under the key "slug" is translated too, in lowercase words with hyphens. '
+            .($instructions ? "Follow these instructions for the wording:\n$instructions\n" : '')
             .'Return ONLY a JSON object with the same keys and translated values. JSON: '
             // Unescaped slashes as well: without it the prompt shows the model <\/p>,
             // and a model told to preserve the markup exactly hands that back verbatim
             .json_encode($values, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-
-        $reply = $this->prompt($prompt, [], json: true);
-
-        $decoded = self::decodeReply($reply);
-
-        // Keep the original value for any key the model dropped.
-        return array_map('strval', array_merge($values, array_intersect_key($decoded ?? [], $values)));
     }
 
     /**
@@ -302,7 +421,7 @@ class AiTask
     /**
      * @param  list<array{mime: string, data: string}>  $images
      */
-    private function callGemini(string $text, array $images, bool $json): string
+    private function sendGemini(PendingRequest $request, string $text, array $images, bool $json): mixed
     {
         $parts = [];
         foreach ($images as $image) {
@@ -310,29 +429,17 @@ class AiTask
         }
         $parts[] = ['text' => $text];
 
-        $response = Http::withHeaders(['x-goog-api-key' => $this->apiKey()])
-            ->connectTimeout(10)->timeout((int) config('leap.ai.timeout', 60))
+        return $request->withHeaders(['x-goog-api-key' => $this->apiKey()])
             ->post("https://generativelanguage.googleapis.com/v1beta/models/$this->model:generateContent", [
                 'contents' => [['parts' => $parts]],
                 'generationConfig' => $json ? ['responseMimeType' => 'application/json'] : (object) [],
             ]);
-
-        if ($response->failed()) {
-            throw new RuntimeException('Gemini request failed: '.$response->status());
-        }
-
-        $text = $response->json('candidates.0.content.parts.0.text');
-        if (! is_string($text) || $text === '') {
-            throw new RuntimeException('Gemini returned an empty response');
-        }
-
-        return $text;
     }
 
     /**
      * @param  list<array{mime: string, data: string}>  $images
      */
-    private function callClaude(string $text, array $images, bool $json): string
+    private function sendClaude(PendingRequest $request, string $text, array $images): mixed
     {
         $content = [];
         foreach ($images as $image) {
@@ -343,34 +450,25 @@ class AiTask
         }
         $content[] = ['type' => 'text', 'text' => $text];
 
-        $response = Http::withHeaders([
+        return $request->withHeaders([
             'x-api-key' => $this->apiKey(),
             'anthropic-version' => '2023-06-01',
-        ])->connectTimeout(10)->timeout((int) config('leap.ai.timeout', 60))
-            ->post('https://api.anthropic.com/v1/messages', [
+        ])
+            ->post('https://api.anthropic.com/v1/messages', array_filter([
                 'model' => $this->model,
                 // Cap the reply; the default is generous so long translations aren't
                 // silently truncated. Override per task with leap.ai.<task>.max_tokens.
                 'max_tokens' => (int) config("leap.ai.$this->task.max_tokens", 8192),
+                // Only when set: models without it refuse the request
+                'output_config' => array_filter(['effort' => config("leap.ai.$this->task.effort")]),
                 'messages' => [['role' => 'user', 'content' => $content]],
-            ]);
-
-        if ($response->failed()) {
-            throw new RuntimeException('Claude request failed: '.$response->status());
-        }
-
-        $text = $response->json('content.0.text');
-        if (! is_string($text) || $text === '') {
-            throw new RuntimeException('Claude returned an empty response');
-        }
-
-        return $text;
+            ]));
     }
 
     /**
      * @param  list<array{mime: string, data: string}>  $images
      */
-    private function callOpenai(string $text, array $images, bool $json): string
+    private function sendOpenai(PendingRequest $request, string $text, array $images, bool $json): mixed
     {
         $content = [['type' => 'text', 'text' => $text]];
         foreach ($images as $image) {
@@ -388,20 +486,8 @@ class AiTask
             $body['response_format'] = ['type' => 'json_object'];
         }
 
-        $response = Http::withToken($this->apiKey())
-            ->connectTimeout(10)->timeout((int) config('leap.ai.timeout', 60))
+        return $request->withToken($this->apiKey())
             ->post('https://api.openai.com/v1/chat/completions', $body);
-
-        if ($response->failed()) {
-            throw new RuntimeException('OpenAI request failed: '.$response->status());
-        }
-
-        $text = $response->json('choices.0.message.content');
-        if (! is_string($text) || $text === '') {
-            throw new RuntimeException('OpenAI returned an empty response');
-        }
-
-        return $text;
     }
 
     /**

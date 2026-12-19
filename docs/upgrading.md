@@ -3,6 +3,16 @@
 Release by release, newest first. See [CHANGELOG.md](../CHANGELOG.md) for the full list;
 these are the practical notes.
 
+## 1.31, longer translations
+
+Nothing to do after `composer update`.
+
+- **`AiTask::translate()` throws when a reply is cut off or leaves a field out.** Before, the
+  source text came back for it. The editor handles this; only code of your own that calls
+  `translate()` has to expect a `RuntimeException`.
+- **A long page takes several requests at once** on a chat provider. A new API account can
+  have a low rate limit; raise `leap.ai.translate.batch_size` for fewer requests.
+
 ## 1.30, a role opens only what it names
 
 Nothing changes for a role with full access, such as the usual superuser.

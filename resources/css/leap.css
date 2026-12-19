@@ -643,6 +643,20 @@ html,body,p,ol,ul,li,dl,dt,dd,blockquote,figure,fieldset,legend,textarea,pre,ifr
         }
     }
 
+    /* The language of a title that is missing in the one of the panel */
+    .leap-index-locale {
+        display: inline-block;
+        margin-left: 0.35em;
+        padding: 0.1em 0.4em;
+        border-radius: var(--leap-radius);
+        background: rgb(0 0 0 / .08);
+        color: rgb(0 0 0 / .5);
+        font-size: 0.7em;
+        font-weight: 600;
+        letter-spacing: 0.02em;
+        vertical-align: middle;
+    }
+
     .leap-index-row-inactive * {
         text-decoration: line-through;
         color: rgb(0 0 0 / .3) !important;

@@ -52,6 +52,12 @@
                             {{ $attribute->valueLabel($row->{$attribute->name}) }}
                         @elseif (count($parts = explode('->', $attribute->name)) == 2)
                             {{ $row->{$parts[0]}[$parts[1]] }}
+                        @elseif ($loop->first)
+                            @php([$recordName, $recordLocale] = $this->recordName($row))
+                            {{ $attribute->indexValue($recordName) }}
+                            @if ($recordLocale)
+                                <span class="leap-index-locale" title="{{ config('leap.locales')[$recordLocale] ?? $recordLocale }}">{{ strtoupper($recordLocale) }}</span>
+                            @endif
                         @else
                             {{ $attribute->indexValue($row->{$attribute->name}) }}
                         @endif

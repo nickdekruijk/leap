@@ -38,6 +38,8 @@ literals.
     'translate' => [
         'provider' => null, // 'gemini' | 'claude' | 'openai' | 'deepl'
         'model' => null,    // null => provider default; override e.g. 'claude-sonnet-5'
+        'batch_size' => 4000,  // characters per request, see Translation
+        'instructions' => [],  // your own wording, see Translation
     ],
     // Image generation takes named presets instead: no presets = disabled.
     'image' => [
@@ -63,7 +65,7 @@ mid-request and the browser gets a bare 502 with nothing in the log. A web serve
 before PHP does — nginx's `fastcgi_read_timeout` defaults to 60 seconds — so raising `timeout` far
 above a minute means raising the proxy timeout as well
 — every call is a paid request. For the chat providers you can raise a task's reply cap with
-`leap.ai.<task>.max_tokens` (default `8192`) if a long page gets truncated.
+`leap.ai.<task>.max_tokens` (default `8192`) if a very long field gets cut off.
 
 ### Providers
 
@@ -145,6 +147,33 @@ Details:
   "over-ons" → "uber-uns") instead of being stored as prose. Slug fields are detected via
   `slugFrom()` or a `slugify()` target.
 - **Rich-text updates live.** TinyMCE fields reflect the filled value immediately.
+- **Long pages go in batches.** The chat providers get the fields in batches of
+  `leap.ai.translate.batch_size` characters (default `4000`), all at the same time, so a long page
+  takes about as long as its largest batch. A single field is never split. `0` sends everything in
+  one request. Each batch is a request, so watch the rate limit of a new API account.
+- **All or nothing.** When one batch fails, or a reply is cut off or leaves a field out, no field is
+  changed. The editor says that translating failed and the exception is reported.
+
+- **Less thinking, faster.** The newer Claude models think before they answer, which takes time and
+  is paid for. `leap.ai.translate.effort => 'low'` keeps that short. Leave it out for models without
+  this setting, such as `claude-haiku-4-5`: they refuse the request.
+
+### Your own wording
+
+`leap.ai.translate.instructions` is added to the prompt. The key `*` is for every language, a
+locale for that one only:
+
+```php
+'translate' => [
+    'provider' => 'claude',
+    'instructions' => [
+        '*' => 'Leave the brand names Le Boat and Boat Rental Guide as they are.',
+        'nl' => 'Address the reader with "je", never "u". Licence (to sail) is "vaarbewijs".',
+    ],
+],
+```
+
+DeepL takes no instructions and ignores them.
 
 ## Image generation (editor and file manager)
 
